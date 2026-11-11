@@ -1,0 +1,1303 @@
+{
+  "schema": "smartmet-config-schema/1",
+  "module": "engines.observation",
+  "package": "smartmet-engine-observation",
+  "format": "libconfig",
+  "doc": "Observation engine: station types, parameter mappings, database drivers and caches. The settings are usually split into @included files (database_info, stationtypes, metadata, parameters).",
+  "defs": {
+    "stringOrArray": {
+      "type": "oneOf",
+      "options": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "translationValue": {
+      "type": "group",
+      "doc": "Translations of one parameter value: value = N; and a JSON string per language.",
+      "settings": {
+        "value": {
+          "type": "int",
+          "mandatory": true
+        }
+      },
+      "map": {
+        "node": {
+          "type": "string"
+        },
+        "keyPattern": "^[a-z]{2,3}([_-][A-Za-z]+)?$"
+      }
+    },
+    "stationtype": {
+      "type": "group",
+      "doc": "One station type of stationtypelist.",
+      "settings": {
+        "stationtype": {
+          "type": "string",
+          "mandatory": true,
+          "doc": "Name of the station type (producer)."
+        },
+        "databaseTableName": {
+          "type": "string",
+          "doc": "Table of the observations; required with useCommonQueryMethod. External and mobile producers default to ext_obsdata."
+        },
+        "producerIds": {
+          "type": "oneOf",
+          "doc": "Producer ids; external and mobile producers (roadcloud, teconer, netatmo, fmi_iot, tapsi_qc) need one.",
+          "options": [
+            {
+              "type": "int",
+              "min": 0
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "int",
+                "min": 0
+              }
+            }
+          ]
+        },
+        "stationGroups": {
+          "$ref": "stringOrArray",
+          "defaultDoc": "VOID_AND_MISSING",
+          "doc": "Station group codes of the station type."
+        },
+        "useCommonQueryMethod": {
+          "type": "bool",
+          "default": false,
+          "doc": "Query the table with the common query method; needs databaseTableName."
+        },
+        "cached": {
+          "type": "bool",
+          "removed": "no longer read since smartmet-engine-observation 25.2.12; whether a producer is cached is read from the database"
+        }
+      }
+    },
+    "databaseDriver": {
+      "type": "group",
+      "doc": "One database driver. The name chooses the implementation: spatialite_*, postgresql_*fmi_observations, postgresql_*mobile_observations, oracle_*_observations or dummy*.",
+      "settings": {
+        "name": {
+          "type": "string",
+          "mandatory": true
+        },
+        "active": {
+          "type": "bool",
+          "mandatory": true,
+          "doc": "Inactive drivers are skipped."
+        },
+        "tables": {
+          "type": "array",
+          "mandatory": true,
+          "items": {
+            "type": "string"
+          },
+          "doc": "Tables served by the driver, each optionally with :N for the days of data available."
+        },
+        "caches": {
+          "type": "array",
+          "mandatory": true,
+          "items": {
+            "type": "string"
+          },
+          "doc": "Caches as \"cachename:table1,table2\" (or \"cachename:*\"); empty strings are ignored."
+        }
+      }
+    },
+    "flashEmulator": {
+      "type": "group",
+      "doc": "Generates fake lightning strokes for testing.",
+      "settings": {
+        "active": {
+          "type": "bool",
+          "default": false
+        },
+        "bbox": {
+          "type": "string",
+          "default": "20,60,30,70"
+        },
+        "strokes_per_minute": {
+          "type": "int",
+          "default": 0,
+          "min": 0
+        }
+      }
+    },
+    "seconds": {
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "unit": "seconds"
+    },
+    "hours": {
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "unit": "hours"
+    },
+    "insertCacheSize": {
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "doc": "Size of an insert cache that avoids inserting the same rows again."
+    },
+    "pgConnect": {
+      "type": "group",
+      "doc": "PostgreSQL connection of a driver or cache; the settings without a default are required when the driver is active.",
+      "settings": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "int",
+          "min": 1,
+          "max": 65535
+        },
+        "database": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string",
+          "secret": true
+        },
+        "password": {
+          "type": "string",
+          "secret": true
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "connect_timeout": {
+          "type": "int",
+          "min": 0,
+          "unit": "seconds"
+        },
+        "slow_query_limit": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "unit": "seconds",
+          "doc": "Log queries slower than this; 0 = none."
+        }
+      }
+    },
+    "spatialiteConnect": {
+      "type": "group",
+      "doc": "SpatiaLite cache file.",
+      "settings": {
+        "spatialiteFile": {
+          "type": "string",
+          "format": "path",
+          "pathBase": "absolute",
+          "doc": "Required for a SpatiaLite cache."
+        }
+      }
+    },
+    "oracleConnect": {
+      "type": "group",
+      "doc": "Oracle connection, read by the delfoi Oracle driver (dbDriverFile).",
+      "settings": {
+        "service": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string",
+          "secret": true
+        },
+        "password": {
+          "type": "string",
+          "secret": true
+        },
+        "nls_lang": {
+          "type": "string",
+          "defaultDoc": "NLS_LANG=.UTF8",
+          "doc": "Read only if the file also has a top level database.nls_lang setting; otherwise NLS_LANG=.UTF8 is used."
+        },
+        "poolSize": {
+          "type": "int",
+          "min": 1,
+          "defaultDoc": "database_driver.poolSize",
+          "doc": "Connection pool size."
+        },
+        "override": {
+          "type": "list",
+          "doc": "Host specific values (name = [host prefixes]). Used only if the file also has a top level database.override setting.",
+          "items": {
+            "type": "group",
+            "additional": "allow"
+          }
+        },
+        "extra": {
+          "type": "list",
+          "doc": "Additional connections for the listed hosts (name = [host prefixes]).",
+          "items": {
+            "type": "group",
+            "additional": "allow"
+          }
+        }
+      }
+    },
+    "anyConnect": {
+      "type": "oneOf",
+      "options": [
+        {
+          "type": "group",
+          "doc": "Connection settings of a driver or cache; which are read depends on the name.",
+          "settings": {
+            "host": {
+              "type": "string"
+            },
+            "port": {
+              "type": "int"
+            },
+            "database": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string",
+              "secret": true
+            },
+            "password": {
+              "type": "string",
+              "secret": true
+            },
+            "encoding": {
+              "type": "string"
+            },
+            "connect_timeout": {
+              "type": "int",
+              "min": 0,
+              "unit": "seconds"
+            },
+            "slow_query_limit": {
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "unit": "seconds"
+            },
+            "spatialiteFile": {
+              "type": "string",
+              "format": "path",
+              "pathBase": "absolute"
+            },
+            "service": {
+              "type": "string"
+            },
+            "nls_lang": {
+              "type": "string"
+            },
+            "poolSize": {
+              "type": "int",
+              "min": 1
+            },
+            "override": {
+              "type": "list",
+              "items": {
+                "type": "group",
+                "additional": "allow"
+              }
+            },
+            "extra": {
+              "type": "list",
+              "items": {
+                "type": "group",
+                "additional": "allow"
+              }
+            }
+          }
+        },
+        {
+          "type": "string",
+          "format": "path",
+          "pathBase": "file-dir",
+          "doc": "Oracle drivers only: a separate file with database_info.connect_info.<name>."
+        }
+      ]
+    },
+    "obsCommon": {
+      "type": "group",
+      "doc": "Common settings of a PostgreSQL FMI observation driver (postgresql_*_observations except the mobile one).",
+      "settings": {
+        "quiet": {
+          "type": "bool",
+          "defaultDoc": "the top level quiet, or false"
+        },
+        "poolSize": {
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "doc": "Connection pool size."
+        },
+        "loadStations": {
+          "type": "bool",
+          "default": false,
+          "doc": "Load the stations from the database; only one driver may do it."
+        },
+        "connectionTimeout": {
+          "$ref": "seconds",
+          "default": 30
+        },
+        "timer": {
+          "type": "bool",
+          "default": false,
+          "doc": "Print query timings."
+        },
+        "disableAllCacheUpdates": {
+          "type": "bool",
+          "default": false
+        },
+        "finCacheUpdateInterval": {
+          "$ref": "seconds",
+          "doc": "Update interval of the FMI observation cache; 0 = no updates."
+        },
+        "extCacheUpdateInterval": {
+          "$ref": "seconds",
+          "doc": "Update interval of the road and foreign observation cache; 0 = no updates."
+        },
+        "flashCacheUpdateInterval": {
+          "$ref": "seconds",
+          "doc": "Update interval of the lightning cache; 0 = no updates."
+        },
+        "magnetometerCacheUpdateInterval": {
+          "$ref": "seconds",
+          "doc": "Update interval of the magnetometer cache; 0 = no updates."
+        },
+        "stationsCacheUpdateInterval": {
+          "$ref": "seconds",
+          "doc": "Station reload interval; 0 = no reloads."
+        },
+        "updateExtraInterval": {
+          "$ref": "seconds",
+          "default": 10,
+          "doc": "Updates start this much before the newest modification time."
+        },
+        "finCacheDuration": {
+          "$ref": "hours"
+        },
+        "finMemoryCacheDuration": {
+          "$ref": "hours",
+          "doc": "0 disables the memory cache."
+        },
+        "extCacheDuration": {
+          "$ref": "hours"
+        },
+        "extMemoryCacheDuration": {
+          "$ref": "hours",
+          "doc": "0 disables the memory cache."
+        },
+        "flashCacheDuration": {
+          "$ref": "hours"
+        },
+        "flashMemoryCacheDuration": {
+          "$ref": "hours",
+          "doc": "0 disables the memory cache."
+        },
+        "magnetometerCacheDuration": {
+          "$ref": "hours"
+        },
+        "finCacheUpdateSize": {
+          "$ref": "hours",
+          "doc": "Hours read at a time when far behind; 0 = no limit."
+        },
+        "extCacheUpdateSize": {
+          "$ref": "hours",
+          "doc": "Hours read at a time when far behind; 0 = no limit."
+        },
+        "flash_emulator": {
+          "$ref": "flashEmulator"
+        }
+      }
+    },
+    "oracleCommon": {
+      "type": "group",
+      "doc": "Common settings of an Oracle driver (oracle_*_observations).",
+      "settings": {
+        "quiet": {
+          "type": "bool",
+          "defaultDoc": "the top level quiet, or false"
+        },
+        "poolSize": {
+          "type": "int",
+          "default": 10,
+          "min": 1
+        },
+        "loadStations": {
+          "type": "bool",
+          "default": false,
+          "doc": "Load the stations from the database; only one driver may do it."
+        },
+        "connectionTimeout": {
+          "$ref": "seconds",
+          "default": 30
+        },
+        "timer": {
+          "type": "bool",
+          "default": false
+        },
+        "disableAllCacheUpdates": {
+          "type": "bool",
+          "default": false
+        },
+        "finCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "extCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "flashCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "stationsCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "updateExtraInterval": {
+          "$ref": "seconds",
+          "default": 10
+        },
+        "finCacheDuration": {
+          "$ref": "hours"
+        },
+        "finMemoryCacheDuration": {
+          "$ref": "hours"
+        },
+        "extCacheDuration": {
+          "$ref": "hours"
+        },
+        "extMemoryCacheDuration": {
+          "$ref": "hours"
+        },
+        "flashCacheDuration": {
+          "$ref": "hours"
+        },
+        "flashMemoryCacheDuration": {
+          "$ref": "hours"
+        },
+        "finCacheUpdateSize": {
+          "$ref": "hours"
+        },
+        "extCacheUpdateSize": {
+          "$ref": "hours"
+        },
+        "flash_emulator": {
+          "$ref": "flashEmulator"
+        }
+      }
+    },
+    "mobileCommon": {
+      "type": "group",
+      "doc": "Common settings of the PostgreSQL mobile observation driver (postgresql_*mobile_observations).",
+      "settings": {
+        "quiet": {
+          "type": "bool",
+          "defaultDoc": "the top level quiet, or false"
+        },
+        "poolSize": {
+          "type": "int",
+          "default": 10,
+          "min": 1
+        },
+        "connectionTimeout": {
+          "$ref": "seconds",
+          "default": 30
+        },
+        "loadFmiIoTStations": {
+          "type": "bool",
+          "default": true
+        },
+        "disableAllCacheUpdates": {
+          "type": "bool",
+          "default": false
+        },
+        "roadCloudCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "netAtmoCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "fmiIoTCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "tapsiQcCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "roadCloudCacheDuration": {
+          "$ref": "hours"
+        },
+        "netAtmoCacheDuration": {
+          "$ref": "hours"
+        },
+        "fmiIoTCacheDuration": {
+          "$ref": "hours"
+        },
+        "tapsiQcCacheDuration": {
+          "$ref": "hours"
+        }
+      }
+    },
+    "spatialiteCacheCommon": {
+      "type": "group",
+      "doc": "Settings of a SpatiaLite cache (spatialite_*_cache). The settings without a default are required when a driver uses the cache.",
+      "settings": {
+        "quiet": {
+          "type": "bool",
+          "defaultDoc": "the top level quiet, or false"
+        },
+        "synchronous": {
+          "type": "string",
+          "doc": "SQLite synchronous pragma."
+        },
+        "journal_mode": {
+          "type": "string",
+          "doc": "SQLite journal_mode pragma."
+        },
+        "auto_vacuum": {
+          "type": "string",
+          "doc": "SQLite auto_vacuum pragma."
+        },
+        "temp_store": {
+          "type": "string",
+          "doc": "SQLite temp_store pragma."
+        },
+        "timeout": {
+          "type": "int",
+          "min": 0,
+          "unit": "milliseconds",
+          "doc": "SQLite busy timeout."
+        },
+        "threads": {
+          "type": "int",
+          "min": 0,
+          "doc": "SQLite helper threads."
+        },
+        "cache_size": {
+          "type": "int64",
+          "doc": "SQLite cache_size: 0 = default, positive = pages, negative = KiB. Read as a 64-bit value: write it with an L suffix (50000L)."
+        },
+        "shared_cache": {
+          "type": "bool"
+        },
+        "read_uncommitted": {
+          "type": "bool"
+        },
+        "wal_autocheckpoint": {
+          "type": "int",
+          "min": 0,
+          "unit": "pages"
+        },
+        "mmap_size": {
+          "type": "int64",
+          "min": 0,
+          "unit": "bytes",
+          "doc": "Read as a 64-bit value: write it with an L suffix (0L)."
+        },
+        "poolSize": {
+          "type": "int",
+          "min": 1,
+          "doc": "Connection pool size."
+        },
+        "maxInsertSize": {
+          "type": "int",
+          "min": 0,
+          "doc": "Rows per insert."
+        },
+        "dataInsertCacheSize": {
+          "type": "int",
+          "min": 0,
+          "doc": "Required."
+        },
+        "weatherDataQCInsertCacheSize": {
+          "type": "int",
+          "min": 0,
+          "doc": "Required."
+        },
+        "flashInsertCacheSize": {
+          "type": "int",
+          "min": 0,
+          "doc": "Required."
+        },
+        "movingLocationsInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "roadCloudInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "netAtmoInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "fmiIoTInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "tapsiQcInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "magnetometerInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "fake_cache": {
+          "type": "group",
+          "doc": "Fixed data periods for tests.",
+          "settings": {
+            "observation_data": {
+              "$ref": "fakeCachePeriods"
+            },
+            "weather_data_qc": {
+              "$ref": "fakeCachePeriods"
+            },
+            "flash_data": {
+              "$ref": "fakeCachePeriods"
+            }
+          }
+        },
+        "locationCacheSize": {
+          "type": "int",
+          "removed": "the unused location cache size has been ignored since smartmet-engine-observation 26.10.17 (keep it only for older engines, which require it)"
+        },
+        "threading_mode": {
+          "type": "string",
+          "removed": "obsolete SQLite setting, no longer read since smartmet-engine-observation 21.8.11"
+        },
+        "memstatus": {
+          "type": "bool",
+          "removed": "obsolete SQLite setting, no longer read since smartmet-engine-observation 21.8.11"
+        }
+      }
+    },
+    "fakeCachePeriods": {
+      "type": "list",
+      "items": {
+        "type": "group",
+        "settings": {
+          "starttime": {
+            "type": "string",
+            "mandatory": true
+          },
+          "endtime": {
+            "type": "string",
+            "mandatory": true
+          },
+          "measurand_id": {
+            "type": "string"
+          },
+          "fmisid": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pgCacheCommon": {
+      "type": "group",
+      "doc": "Settings of a PostgreSQL cache (postgresql_*_cache).",
+      "settings": {
+        "quiet": {
+          "type": "bool",
+          "defaultDoc": "the top level quiet, or false"
+        },
+        "poolSize": {
+          "type": "int",
+          "default": 10,
+          "min": 1
+        },
+        "maxInsertSize": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "doc": "Rows per insert."
+        },
+        "dataInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "movingLocationsInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "weatherDataQCInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "flashInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "roadCloudInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "netAtmoInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "fmiIoTInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "tapsiQcInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "magnetometerInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "flash_emulator": {
+          "$ref": "flashEmulator"
+        },
+        "locationCacheSize": {
+          "type": "int",
+          "removed": "the unused location cache size has been ignored since smartmet-engine-observation 26.10.17"
+        }
+      }
+    },
+    "spatialiteObsCommon": {
+      "type": "group",
+      "doc": "Common settings of a SpatiaLite observation driver (spatialite_*_observations).",
+      "settings": {
+        "quiet": {
+          "type": "bool",
+          "defaultDoc": "the top level quiet, or false"
+        },
+        "loadStations": {
+          "type": "bool",
+          "default": false
+        },
+        "connectionTimeout": {
+          "$ref": "seconds",
+          "default": 30
+        },
+        "timer": {
+          "type": "bool",
+          "default": false
+        },
+        "disableAllCacheUpdates": {
+          "type": "bool",
+          "default": false
+        }
+      }
+    },
+    "anyCommon": {
+      "type": "group",
+      "doc": "Common settings of a driver or cache; which are read depends on the name (see the docs of the standard names).",
+      "settings": {
+        "quiet": {
+          "type": "bool"
+        },
+        "poolSize": {
+          "type": "int",
+          "min": 1
+        },
+        "loadStations": {
+          "type": "bool"
+        },
+        "loadFmiIoTStations": {
+          "type": "bool"
+        },
+        "connectionTimeout": {
+          "$ref": "seconds"
+        },
+        "timer": {
+          "type": "bool"
+        },
+        "disableAllCacheUpdates": {
+          "type": "bool"
+        },
+        "finCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "extCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "flashCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "magnetometerCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "stationsCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "roadCloudCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "netAtmoCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "fmiIoTCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "tapsiQcCacheUpdateInterval": {
+          "$ref": "seconds"
+        },
+        "updateExtraInterval": {
+          "$ref": "seconds"
+        },
+        "finCacheDuration": {
+          "$ref": "hours"
+        },
+        "finMemoryCacheDuration": {
+          "$ref": "hours"
+        },
+        "extCacheDuration": {
+          "$ref": "hours"
+        },
+        "extMemoryCacheDuration": {
+          "$ref": "hours"
+        },
+        "flashCacheDuration": {
+          "$ref": "hours"
+        },
+        "flashMemoryCacheDuration": {
+          "$ref": "hours"
+        },
+        "magnetometerCacheDuration": {
+          "$ref": "hours"
+        },
+        "roadCloudCacheDuration": {
+          "$ref": "hours"
+        },
+        "netAtmoCacheDuration": {
+          "$ref": "hours"
+        },
+        "fmiIoTCacheDuration": {
+          "$ref": "hours"
+        },
+        "tapsiQcCacheDuration": {
+          "$ref": "hours"
+        },
+        "finCacheUpdateSize": {
+          "$ref": "hours"
+        },
+        "extCacheUpdateSize": {
+          "$ref": "hours"
+        },
+        "flash_emulator": {
+          "$ref": "flashEmulator"
+        },
+        "synchronous": {
+          "type": "string"
+        },
+        "journal_mode": {
+          "type": "string"
+        },
+        "auto_vacuum": {
+          "type": "string"
+        },
+        "temp_store": {
+          "type": "string"
+        },
+        "timeout": {
+          "type": "int",
+          "min": 0,
+          "unit": "milliseconds"
+        },
+        "threads": {
+          "type": "int",
+          "min": 0
+        },
+        "cache_size": {
+          "type": "int64",
+          "doc": "Write it with an L suffix (50000L)."
+        },
+        "shared_cache": {
+          "type": "bool"
+        },
+        "read_uncommitted": {
+          "type": "bool"
+        },
+        "wal_autocheckpoint": {
+          "type": "int",
+          "min": 0
+        },
+        "mmap_size": {
+          "type": "int64",
+          "min": 0,
+          "unit": "bytes",
+          "doc": "Write it with an L suffix (0L)."
+        },
+        "maxInsertSize": {
+          "type": "int",
+          "min": 0
+        },
+        "dataInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "movingLocationsInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "weatherDataQCInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "flashInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "roadCloudInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "netAtmoInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "fmiIoTInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "tapsiQcInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "magnetometerInsertCacheSize": {
+          "$ref": "insertCacheSize"
+        },
+        "fake_cache": {
+          "type": "group",
+          "additional": "allow"
+        },
+        "locationCacheSize": {
+          "type": "int",
+          "removed": "the unused location cache size has been ignored since smartmet-engine-observation 26.10.17 (keep it only for older engines, which require it)"
+        },
+        "threading_mode": {
+          "type": "string",
+          "removed": "obsolete SQLite setting, no longer read since smartmet-engine-observation 21.8.11"
+        },
+        "memstatus": {
+          "type": "bool",
+          "removed": "obsolete SQLite setting, no longer read since smartmet-engine-observation 21.8.11"
+        }
+      }
+    }
+  },
+  "root": {
+    "type": "group",
+    "settings": {
+      "disabled": {
+        "type": "bool",
+        "default": false,
+        "doc": "Do not start the engine."
+      },
+      "quiet": {
+        "type": "bool",
+        "default": true,
+        "doc": "Less logging. The drivers' quiet defaults to this setting, or to false if it is not set."
+      },
+      "disable_nonfree_stations": {
+        "type": "bool",
+        "default": false,
+        "since": "26.10.13",
+        "doc": "Hide stations whose data is not open data."
+      },
+      "serializedStationsFile": {
+        "type": "string",
+        "mandatory": true,
+        "format": "path",
+        "pathBase": "file-dir",
+        "doc": "File of the station information."
+      },
+      "dbRegistryFolderPath": {
+        "type": "string",
+        "mandatory": true,
+        "format": "path",
+        "pathBase": "file-dir",
+        "doc": "Directory of the database table descriptions (db_registry)."
+      },
+      "dbDriverFile": {
+        "type": "string",
+        "default": "",
+        "format": "path",
+        "pathBase": "absolute",
+        "doc": "Shared library of the Oracle driver (libsmartmet-delfoi.so); needed by oracle_* drivers."
+      },
+      "nearestStationExtraCandidates": {
+        "type": "int",
+        "default": 3,
+        "min": 0,
+        "doc": "Extra candidates searched when looking for the N nearest stations with data."
+      },
+      "cache": {
+        "type": "group",
+        "settings": {
+          "queryResultBaseCacheSize": {
+            "type": "int",
+            "default": 1000,
+            "min": 0
+          },
+          "nearestStationsCacheSize": {
+            "type": "int",
+            "default": 100000,
+            "min": 0
+          },
+          "geoIdCacheSize": {
+            "type": "int",
+            "default": 10000,
+            "min": 0
+          },
+          "locationCacheSize": {
+            "type": "int",
+            "removed": "the location cache was removed in smartmet-engine-observation 20.5 (2020-05)"
+          }
+        }
+      },
+      "stationtypes": {
+        "type": "array",
+        "mandatory": true,
+        "items": {
+          "type": "string"
+        },
+        "doc": "Station types (producers) for the data quality filters and meta data."
+      },
+      "stationtypelist": {
+        "type": "oneOf",
+        "mandatory": true,
+        "doc": "Settings of the station types.",
+        "options": [
+          {
+            "type": "list",
+            "items": {
+              "$ref": "stationtype"
+            }
+          },
+          {
+            "type": "group",
+            "map": {
+              "node": {
+                "$ref": "stationtype"
+              }
+            }
+          }
+        ]
+      },
+      "parameters": {
+        "type": "array",
+        "mandatory": true,
+        "items": {
+          "type": "string"
+        },
+        "doc": "Parameter names; each needs a group of station type = measurand id or column name. Names starting with qc_ are refused."
+      },
+      "data_quality_filter": {
+        "type": "group",
+        "settings": {
+          "default_filter": {
+            "type": "string",
+            "default": "le 5",
+            "doc": "Default data quality filter."
+          },
+          "override": {
+            "type": "group",
+            "doc": "Filters per station type.",
+            "map": {
+              "node": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "database_driver_info": {
+        "type": "list",
+        "mandatory": true,
+        "items": {
+          "$ref": "databaseDriver"
+        },
+        "doc": "The database drivers."
+      },
+      "database_driver": {
+        "type": "group",
+        "settings": {
+          "poolSize": {
+            "type": "int",
+            "min": 1,
+            "doc": "Pool size of Oracle connections that do not set poolSize; then required."
+          },
+          "timer": {
+            "type": "bool",
+            "removed": "no longer read since smartmet-engine-observation 20.9.1; set database_info.common_info.<driver>.timer instead"
+          }
+        }
+      },
+      "database_info": {
+        "type": "group",
+        "doc": "Connections and settings of the drivers and caches, by name.",
+        "settings": {
+          "connect_info": {
+            "type": "group",
+            "settings": {
+              "oracle_fmi_observations": {
+                "type": "oneOf",
+                "options": [
+                  {
+                    "$ref": "oracleConnect"
+                  },
+                  {
+                    "type": "string",
+                    "format": "path",
+                    "pathBase": "file-dir",
+                    "doc": "A separate file with database_info.connect_info.oracle_fmi_observations."
+                  }
+                ]
+              },
+              "postgresql_fmi_observations": {
+                "$ref": "pgConnect"
+              },
+              "postgresql_master_fmi_observations": {
+                "$ref": "pgConnect"
+              },
+              "postgresql_replica_fmi_observations": {
+                "$ref": "pgConnect"
+              },
+              "postgresql_magnetometer_fmi_observations": {
+                "$ref": "pgConnect"
+              },
+              "postgresql_mobile_observations": {
+                "$ref": "pgConnect",
+                "doc": "PostgreSQL connection of the mobile driver; poolSize belongs to common_info."
+              },
+              "postgresql_common_cache": {
+                "$ref": "pgConnect"
+              },
+              "spatialite_common_cache": {
+                "$ref": "spatialiteConnect"
+              }
+            },
+            "map": {
+              "node": {
+                "$ref": "anyConnect"
+              },
+              "keyPattern": "^(postgresql|spatialite|oracle)_"
+            }
+          },
+          "common_info": {
+            "type": "group",
+            "settings": {
+              "oracle_fmi_observations": {
+                "$ref": "oracleCommon"
+              },
+              "postgresql_fmi_observations": {
+                "$ref": "obsCommon"
+              },
+              "postgresql_master_fmi_observations": {
+                "$ref": "obsCommon"
+              },
+              "postgresql_replica_fmi_observations": {
+                "$ref": "obsCommon"
+              },
+              "postgresql_magnetometer_fmi_observations": {
+                "$ref": "obsCommon"
+              },
+              "postgresql_mobile_observations": {
+                "$ref": "mobileCommon"
+              },
+              "postgresql_common_cache": {
+                "$ref": "pgCacheCommon"
+              },
+              "spatialite_common_cache": {
+                "$ref": "spatialiteCacheCommon"
+              }
+            },
+            "map": {
+              "node": {
+                "$ref": "anyCommon"
+              },
+              "keyPattern": "^(postgresql|spatialite|oracle)_"
+            }
+          }
+        }
+      },
+      "meta_data": {
+        "type": "group",
+        "doc": "Meta data of the station types; 'default' applies to the others.",
+        "settings": {
+          "bbox": {
+            "type": "group",
+            "map": {
+              "node": {
+                "type": "string"
+              }
+            },
+            "doc": "Bounding boxes \"x1,y1,x2,y2[,crs]\"; default -180,-90,180,90,EPSG:4326."
+          },
+          "first_observation": {
+            "type": "group",
+            "map": {
+              "node": {
+                "type": "string"
+              }
+            },
+            "doc": "First observation times; default 190001010000."
+          },
+          "last_observation": {
+            "type": "group",
+            "map": {
+              "node": {
+                "type": "string"
+              }
+            },
+            "doc": "Last observation times (for tests); default now."
+          },
+          "timestep": {
+            "type": "group",
+            "map": {
+              "node": {
+                "type": "int",
+                "unit": "minutes"
+              }
+            },
+            "doc": "Time steps; default 1 minute."
+          }
+        }
+      },
+      "language": {
+        "type": "string",
+        "doc": "Default language of parameter value translations."
+      },
+      "parameter_translations": {
+        "type": "group",
+        "doc": "Translations of parameter values: ParameterName = ( { value = 1; en = \"...\"; }, ... ).",
+        "map": {
+          "node": {
+            "type": "list",
+            "items": {
+              "$ref": "translationValue"
+            }
+          }
+        }
+      },
+      "translations": {
+        "type": "group",
+        "doc": "Old name of parameter_translations, used only if that is not set.",
+        "map": {
+          "node": {
+            "type": "list",
+            "items": {
+              "$ref": "translationValue"
+            }
+          }
+        }
+      },
+      "cacheDB": {
+        "type": "string",
+        "removed": "unused; no longer read since smartmet-engine-observation 26.10.17. The caches are chosen in database_driver_info"
+      },
+      "observationCacheId": {
+        "type": "string",
+        "removed": "no longer read since 2018-05 (smartmet-engine-observation 18.6); the caches are chosen in database_driver_info"
+      },
+      "spatialiteFile": {
+        "type": "string",
+        "removed": "no longer read since smartmet-engine-observation 20.9.1; set database_info.connect_info.<cache name>.spatialiteFile instead"
+      },
+      "timer": {
+        "type": "bool",
+        "removed": "the top level timer has not been read since 2017; set database_info.common_info.<driver>.timer instead"
+      }
+    },
+    "named": {
+      "namesFrom": "parameters",
+      "node": {
+        "type": "group",
+        "doc": "Station type = measurand id or column name.",
+        "map": {
+          "node": {
+            "type": "string"
+          }
+        }
+      },
+      "orphanLevel": "warning"
+    }
+  }
+}
