@@ -297,3 +297,21 @@ TEST_CASE("Test station and data searches")
     }
   }
 }
+
+TEST_CASE("Bounding box across the 180th meridian")
+{
+  std::set<std::string> groups;
+
+  // A normal box around Finland finds stations in it
+  auto finland = stationinfo.findStationsInsideBox(19, 59, 32, 71, groups, starttime, endtime);
+  REQUIRE(!finland.empty());
+
+  // A box from 170E eastwards to 170W must contain only stations between those longitudes
+  auto pacific = stationinfo.findStationsInsideBox(170, 59, -170, 71, groups, starttime, endtime);
+  REQUIRE(pacific.size() < finland.size());
+  for (const auto& station : pacific)
+  {
+    INFO("Station " << station.fmisid << " at longitude " << station.longitude);
+    REQUIRE((station.longitude >= 170 || station.longitude <= -170));
+  }
+}

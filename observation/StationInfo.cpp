@@ -827,11 +827,11 @@ std::vector<StationID> searchStations(
 
   else
   {
-    // Bounding box spans the 180th meridian
+    // Bounding box spans the 180th meridian: from minx eastwards to 180 and on to maxx
     for (StationID id = 0; id < stations.size(); ++id)
     {
       double lon = stations[id].longitude;
-      if (lon <= minx || lon >= maxx)
+      if (lon >= minx || lon <= maxx)
       {
         double lat = stations[id].latitude;
         if (lat >= miny && lat <= maxy)
