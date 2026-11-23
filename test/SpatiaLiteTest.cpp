@@ -232,3 +232,38 @@ TEST_CASE("FMI IoT and TAPSI QC observations can be read from the cache")
     }
   }
 }
+
+TEST_CASE("The first cached row of an external producer is not lost")
+{
+  EngineParametersPtr params = make_parameters();
+  params->externalAndMobileProducerConfig.emplace(
+      FMI_IOT_PRODUCER,
+      ExternalAndMobileProducerConfigItem(ProducerId(4), Measurands{{"ta", 8165}}, "ext_obsdata"));
+  SpatiaLiteCacheParameters options(params);
+  Fmi::TimeZones timezones;
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({FMI_IOT_DATA_TABLE});
+
+    // Nothing cached: one empty time series for the parameter
+    auto result = db.getFmiIoTData(external_request(FMI_IOT_PRODUCER), timezones);
+    REQUIRE(result->size() == 1);
+    REQUIRE(result->at(0).empty());
+
+    MobileExternalDataItems observations;
+    observations.push_back(external_observation(4, 8165, "2026-09-01 09:00:00", 12.5));
+    observations.push_back(external_observation(4, 8165, "2026-09-01 10:00:00", 13.5));
+    InsertStatus status(100);
+    REQUIRE(db.fillFmiIoTCache(observations, status) == 2);
+
+    result = db.getFmiIoTData(external_request(FMI_IOT_PRODUCER), timezones);
+    REQUIRE(result->size() == 1);
+    REQUIRE(result->at(0).size() == 2);
+    REQUIRE(result->at(0).at(0).value == TS::Value(12.5));
+    REQUIRE(result->at(0).at(0).time.utc_time() ==
+            Fmi::DateTime::from_string("2026-09-01 09:00:00"));
+    REQUIRE(result->at(0).at(1).value == TS::Value(13.5));
+  }
+}

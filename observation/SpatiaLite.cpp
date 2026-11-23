@@ -2125,11 +2125,9 @@ TS::TimeSeriesVectorPtr SpatiaLite::getMobileAndExternalData(const Settings &set
 
     sqlite3pp::query qry(itsDB, sqlStmt.c_str());
 
-    if (qry.begin() == qry.end())
-      return ret;
-
     int column_count = qry.column_count();
 
+    // Note: each begin() steps the query, a separate test for an empty result would skip a row
     for (auto row : qry)
     {
       map<std::string, TS::Value> result;
