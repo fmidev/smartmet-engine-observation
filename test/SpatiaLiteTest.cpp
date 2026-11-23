@@ -13,6 +13,7 @@
 #include "Keywords.h"
 #include "LocationDataItem.h"
 #include "Settings.h"
+#include "MobileExternalDataItem.h"
 #include "SpatiaLite.h"
 #include "SpatiaLiteCacheParameters.h"
 #include "StationInfo.h"
@@ -90,6 +91,36 @@ FlashDataItem stroke(unsigned int id, const std::string& stroke_time, const std:
   item.latitude = 60;
   return item;
 }
+
+// One temperature observation of an external producer
+MobileExternalDataItem external_observation(int prod_id,
+                                            int mid,
+                                            const std::string& data_time,
+                                            double value)
+{
+  MobileExternalDataItem item;
+  item.prod_id = prod_id;
+  item.station_id = 7;
+  item.mid = mid;
+  item.data_time = Fmi::DateTime::from_string(data_time);
+  item.created = item.data_time;
+  item.data_value = value;
+  item.longitude = 25;
+  item.latitude = 60;
+  return item;
+}
+
+// A request for all cached temperatures
+Settings external_request(const std::string& producer)
+{
+  Settings settings;
+  settings.stationtype = producer;
+  settings.timezone = "UTC";
+  settings.starttime = Fmi::DateTime::NOT_A_DATE_TIME;
+  settings.endtime = Fmi::DateTime::NOT_A_DATE_TIME;
+  settings.parameters.emplace_back("ta", Spine::Parameter::Type::Data);
+  return settings;
+}
 }  // namespace
 
 TEST_CASE("An observation outside the validity period of its station does not fail the request")
@@ -151,5 +182,53 @@ TEST_CASE("Each stroke of a block is cached with its own modification time")
     REQUIRE(db.fillFlashDataCache(strokes, status) == 2);
 
     REQUIRE(db.getLatestFlashModifiedTime() == Fmi::DateTime::from_string("2026-09-01 11:00:00"));
+  }
+}
+
+TEST_CASE("FMI IoT and TAPSI QC observations can be read from the cache")
+{
+  EngineParametersPtr params = make_parameters();
+  params->externalAndMobileProducerConfig.emplace(
+      FMI_IOT_PRODUCER,
+      ExternalAndMobileProducerConfigItem(ProducerId(4), Measurands{{"ta", 8165}}, "ext_obsdata"));
+  params->externalAndMobileProducerConfig.emplace(
+      TAPSI_QC_PRODUCER,
+      ExternalAndMobileProducerConfigItem(ProducerId(15), Measurands{{"ta", 113149}}, "ext_obsdata"));
+  SpatiaLiteCacheParameters options(params);
+  Fmi::TimeZones timezones;
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({FMI_IOT_DATA_TABLE, TAPSI_QC_DATA_TABLE});
+
+    SECTION("FMI IoT")
+    {
+      MobileExternalDataItems observations;
+      observations.push_back(external_observation(4, 8165, "2026-09-01 09:00:00", 12.5));
+      observations.push_back(external_observation(4, 8165, "2026-09-01 10:00:00", 13.5));
+      InsertStatus status(100);
+      REQUIRE(db.fillFmiIoTCache(observations, status) == 2);
+
+      TS::TimeSeriesVectorPtr result;
+      REQUIRE_NOTHROW(result = db.getFmiIoTData(external_request(FMI_IOT_PRODUCER), timezones));
+      REQUIRE(result->size() == 1);
+      REQUIRE(!result->at(0).empty());
+      REQUIRE(result->at(0).back().value == TS::Value(13.5));
+    }
+    SECTION("TAPSI QC")
+    {
+      MobileExternalDataItems observations;
+      observations.push_back(external_observation(15, 113149, "2026-09-01 09:00:00", 12.5));
+      observations.push_back(external_observation(15, 113149, "2026-09-01 10:00:00", 13.5));
+      InsertStatus status(100);
+      REQUIRE(db.fillTapsiQcCache(observations, status) == 2);
+
+      TS::TimeSeriesVectorPtr result;
+      REQUIRE_NOTHROW(result = db.getTapsiQcData(external_request(TAPSI_QC_PRODUCER), timezones));
+      REQUIRE(result->size() == 1);
+      REQUIRE(!result->at(0).empty());
+      REQUIRE(result->at(0).back().value == TS::Value(13.5));
+    }
   }
 }

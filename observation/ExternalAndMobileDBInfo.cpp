@@ -349,8 +349,8 @@ std::string ExternalAndMobileDBInfo::sqlSelectFromCache(const std::vector<int> &
 
   if ((producerName == FMI_IOT_PRODUCER) || (producerName == TAPSI_QC_PRODUCER))
   {
-    sqlStmt =
-        "SELECT obs.prod_id, obs.station_id, obs.station_code, obs.dataset_id, obs.data_level";
+    // The cache tables have no station_code column
+    sqlStmt = "SELECT obs.prod_id, obs.station_id, obs.dataset_id, obs.data_level";
     if (spatialite)
       sqlStmt +=
           ", obs.sensor_no, obs.data_time as data_time, obs.data_value_txt, "
@@ -409,8 +409,7 @@ std::string ExternalAndMobileDBInfo::sqlSelectFromCache(const std::vector<int> &
   {
     sqlStmt +=
         " GROUP BY "
-        "obs.prod_id,obs.station_id,obs.station_code,obs.dataset_id,obs.data_level,obs.sensor_no,"
-        "obs.data_time,"
+        "obs.prod_id,obs.station_id,obs.dataset_id,obs.data_level,obs.sensor_no,obs.data_time,"
         "obs."
         "data_value_txt,obs.data_quality,obs.ctrl_status,obs."
         "station_id ORDER BY obs.data_time, obs.station_id ASC";
