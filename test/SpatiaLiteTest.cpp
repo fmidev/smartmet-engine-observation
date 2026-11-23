@@ -8,6 +8,7 @@
 
 #include "DataItem.h"
 #include "EngineParameters.h"
+#include "FlashDataItem.h"
 #include "InsertStatus.h"
 #include "Keywords.h"
 #include "LocationDataItem.h"
@@ -78,6 +79,17 @@ struct TemporaryCacheFile
   }
 };
 
+FlashDataItem stroke(unsigned int id, const std::string& stroke_time, const std::string& modified)
+{
+  FlashDataItem item;
+  item.flash_id = id;
+  item.stroke_time = Fmi::DateTime::from_string(stroke_time);
+  item.created = Fmi::DateTime::from_string(modified);
+  item.modified_last = Fmi::DateTime::from_string(modified);
+  item.longitude = 25;
+  item.latitude = 60;
+  return item;
+}
 }  // namespace
 
 TEST_CASE("An observation outside the validity period of its station does not fail the request")
@@ -118,4 +130,26 @@ TEST_CASE("An observation outside the validity period of its station does not fa
   REQUIRE(observations[0].data.data_time == invalid.data_time);
   REQUIRE(observations[1].data.data_time == valid.data_time);
   REQUIRE(observations[1].latitude == Approx(60.20307));
+}
+
+TEST_CASE("Each stroke of a block is cached with its own modification time")
+{
+  EngineParametersPtr params = make_parameters();
+  SpatiaLiteCacheParameters options(params);
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({"flash_data"});
+
+    // The stroke modified last is not the last one of the block
+    FlashDataItems strokes;
+    strokes.push_back(stroke(1, "2026-09-01 09:00:00", "2026-09-01 11:00:00"));
+    strokes.push_back(stroke(2, "2026-09-01 09:30:00", "2026-09-01 10:00:00"));
+
+    InsertStatus status(100);
+    REQUIRE(db.fillFlashDataCache(strokes, status) == 2);
+
+    REQUIRE(db.getLatestFlashModifiedTime() == Fmi::DateTime::from_string("2026-09-01 11:00:00"));
+  }
 }

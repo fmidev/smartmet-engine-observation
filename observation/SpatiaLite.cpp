@@ -2448,8 +2448,8 @@ std::size_t SpatiaLite::fillFlashDataCache(const FlashDataItems &cacheData,
         {
           const auto &obs = cacheData[new_items[i]];
           stroke_times.emplace_back(to_epoch(obs.stroke_time));
-          created_times.emplace_back(to_epoch(item.created));
-          modified_last_times.emplace_back(to_epoch(item.modified_last));
+          created_times.emplace_back(to_epoch(obs.created));
+          modified_last_times.emplace_back(to_epoch(obs.modified_last));
         }
 
         {
