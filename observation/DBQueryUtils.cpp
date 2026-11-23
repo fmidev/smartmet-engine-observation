@@ -1044,8 +1044,9 @@ void skipFmisidGroup(std::vector<const LocationDataItem *>::const_iterator &it,
 }
 
 // Finalize a completed station: fills resultVector into timeSeriesColumns for the station's valid
-// timesteps. Returns timeSeriesColumns if the caller should early-return (no data yet), else nullptr.
-// No-op (returns nullptr) when station is nullptr.
+// timesteps. Always returns nullptr: the caller must continue with the next station.
+// No-op when station is nullptr or when the station got no rows (it may have observations
+// only between the listed timesteps, which must not end the processing of the other stations).
 TS::TimeSeriesVectorPtr tryFinalizeStation(int fmisid,
                                            const TimestepsByFMISID &fmisid_valid_timesteps,
                                            const std::map<int, std::string> &continuous,
@@ -1061,7 +1062,7 @@ TS::TimeSeriesVectorPtr tryFinalizeStation(int fmisid,
   if (ts_it == fmisid_valid_timesteps.end())
     return nullptr;
   if (resultVector->empty() || resultVector->at(0).empty())
-    return timeSeriesColumns;
+    return nullptr;
   fillMissingTimesteps(
       resultVector, timeSeriesColumns, ts_it->second, continuous, *station, stationtype, settings);
   return nullptr;
