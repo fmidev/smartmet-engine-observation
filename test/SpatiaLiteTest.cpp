@@ -267,3 +267,57 @@ TEST_CASE("The first cached row of an external producer is not lost")
     REQUIRE(result->at(0).at(1).value == TS::Value(13.5));
   }
 }
+
+TEST_CASE("Cached rows of an external producer are selected by the requested period")
+{
+  EngineParametersPtr params = make_parameters();
+  params->externalAndMobileProducerConfig.emplace(
+      FMI_IOT_PRODUCER,
+      ExternalAndMobileProducerConfigItem(ProducerId(4), Measurands{{"ta", 8165}}, "ext_obsdata"));
+  SpatiaLiteCacheParameters options(params);
+  Fmi::TimeZones timezones;
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({FMI_IOT_DATA_TABLE});
+
+    MobileExternalDataItems observations;
+    observations.push_back(external_observation(4, 8165, "2026-09-01 09:00:00", 12.5));
+    observations.push_back(external_observation(4, 8165, "2026-09-01 10:00:00", 13.5));
+    observations.push_back(external_observation(4, 8165, "2026-09-01 11:00:00", 14.5));
+    InsertStatus status(100);
+    REQUIRE(db.fillFmiIoTCache(observations, status) == 3);
+
+    SECTION("a period inside the cached data")
+    {
+      Settings settings = external_request(FMI_IOT_PRODUCER);
+      settings.starttime = Fmi::DateTime::from_string("2026-09-01 09:30:00");
+      settings.endtime = Fmi::DateTime::from_string("2026-09-01 10:30:00");
+      auto result = db.getFmiIoTData(settings, timezones);
+      REQUIRE(result->size() == 1);
+      REQUIRE(result->at(0).size() == 1);
+      REQUIRE(result->at(0).at(0).value == TS::Value(13.5));
+    }
+    SECTION("the ends of the period are included")
+    {
+      Settings settings = external_request(FMI_IOT_PRODUCER);
+      settings.starttime = Fmi::DateTime::from_string("2026-09-01 10:00:00");
+      settings.endtime = Fmi::DateTime::from_string("2026-09-01 11:00:00");
+      auto result = db.getFmiIoTData(settings, timezones);
+      REQUIRE(result->size() == 1);
+      REQUIRE(result->at(0).size() == 2);
+      REQUIRE(result->at(0).at(0).value == TS::Value(13.5));
+      REQUIRE(result->at(0).at(1).value == TS::Value(14.5));
+    }
+    SECTION("a period after the cached data")
+    {
+      Settings settings = external_request(FMI_IOT_PRODUCER);
+      settings.starttime = Fmi::DateTime::from_string("2026-09-02 00:00:00");
+      settings.endtime = Fmi::DateTime::from_string("2026-09-02 12:00:00");
+      auto result = db.getFmiIoTData(settings, timezones);
+      REQUIRE(result->size() == 1);
+      REQUIRE(result->at(0).empty());
+    }
+  }
+}

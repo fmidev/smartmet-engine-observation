@@ -18,13 +18,19 @@ namespace Observation
 {
 namespace
 {
+long epoch_seconds(const Fmi::DateTime &t)
+{
+  return (t - Fmi::DateTime(Fmi::Date(1970, 1, 1))).total_seconds();
+}
+
 void add_where_conditions(std::string &sqlStmt,
                           const std::string &producer,
                           const std::vector<int> &measurandIds,
                           const Fmi::DateTime &starttime,
                           const Fmi::DateTime &endtime,
                           const std::string &wktAreaFilter,
-                          const DataFilter &dataFilter)
+                          const DataFilter &dataFilter,
+                          bool epochTimes = false)
 {
   if (!measurandIds.empty())
   {
@@ -39,13 +45,21 @@ void add_where_conditions(std::string &sqlStmt,
     sqlStmt += (mids + ") ");
   }
 
+  // The SpatiaLite cache stores the times as integers (seconds since the epoch), and an integer
+  // is never greater than a string in SQLite
   if (!starttime.is_not_a_date_time())
   {
-    sqlStmt += " AND obs.data_time>='" + Fmi::to_iso_extended_string(starttime) + "'";
+    if (epochTimes)
+      sqlStmt += " AND obs.data_time>=" + Fmi::to_string(epoch_seconds(starttime));
+    else
+      sqlStmt += " AND obs.data_time>='" + Fmi::to_iso_extended_string(starttime) + "'";
   }
   if (!endtime.is_not_a_date_time())
   {
-    sqlStmt += " AND obs.data_time<='" + Fmi::to_iso_extended_string(endtime) + "'";
+    if (epochTimes)
+      sqlStmt += " AND obs.data_time<=" + Fmi::to_string(epoch_seconds(endtime));
+    else
+      sqlStmt += " AND obs.data_time<='" + Fmi::to_iso_extended_string(endtime) + "'";
   }
 
   if (dataFilter.exist("station_id"))
@@ -386,8 +400,14 @@ std::string ExternalAndMobileDBInfo::sqlSelectFromCache(const std::vector<int> &
   sqlStmt += producerName;
   sqlStmt += " obs WHERE";
 
-  add_where_conditions(
-      sqlStmt, producerName, measurandIds, starttime, endtime, wktAreaFilter, dataFilter);
+  add_where_conditions(sqlStmt,
+                       producerName,
+                       measurandIds,
+                       starttime,
+                       endtime,
+                       wktAreaFilter,
+                       dataFilter,
+                       spatialite);
 
   if (producerName == ROADCLOUD_PRODUCER)
     sqlStmt +=
