@@ -425,11 +425,12 @@ Spine::TaggedFMISIDList DatabaseStations::translateToFMISID(
     result.emplace_back(Fmi::to_string(id), id);
 
   result.insert(result.end(), wmos.begin(), wmos.end());
+  result.insert(result.end(), rwsids.begin(), rwsids.end());
   result.insert(result.end(), lpnns.begin(), lpnns.end());
   result.insert(result.end(), geoids.begin(), geoids.end());
   result.insert(result.end(), wsis.begin(), wsis.end());
 
-  // Stations the caller named explicitly by an identifier (fmisid, wmo, lpnn, wsi). The
+  // Stations the caller named explicitly by an identifier (fmisid, wmo, rwsid, lpnn, wsi). The
   // caller typically also resolves these identifiers to locations and passes them as
   // nearest station searches carrying the same fmisid. Such a search must never be
   // allowed to substitute another station: if the named station is unusable for the
