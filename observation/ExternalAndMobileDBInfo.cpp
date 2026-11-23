@@ -272,7 +272,7 @@ std::string ExternalAndMobileDBInfo::sqlSelectForCache(const std::string &produc
          ",obs.sensor_no, EXTRACT(EPOCH FROM obs.data_time) as data_time, obs.data_value, "
          "obs.data_value_txt, obs.data_quality, obs.ctrl_status, EXTRACT(EPOCH FROM obs.created) "
          "as created, ST_X(obs.geom) as longitude, ST_Y(obs.geom) as latitude, obs.altitude "
-         "as altitude FROM ext_obsdata" +
+         "as altitude FROM " +
          tablename + " obs WHERE obs.prod_id = 1 AND obs.data_time>='" +
          Fmi::to_iso_extended_string(from_data_time) + "'" + created_stmt);
   }
