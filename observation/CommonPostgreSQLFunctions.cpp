@@ -10,6 +10,8 @@
 #include "StationtypeConfig.h"
 #include "Utils.h"
 #include <boost/algorithm/string.hpp>
+#include <boost/chrono.hpp>
+#include <boost/thread.hpp>
 #include <gis/OGR.h>
 #include <macgyver/Exception.h>
 #include <macgyver/Join.h>
@@ -22,7 +24,6 @@
 #include <timeseries/DataFilter.h>
 #include <timeseries/RequestLimits.h>
 #include <timeseries/TimeSeriesTypes.h>
-#include <chrono>
 #include <cmath>
 #include <ctime>
 #include <exception>
@@ -35,7 +36,6 @@
 #include <ogr_geometry.h>
 #include <optional>
 #include <pqxx/pqxx>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -352,7 +352,7 @@ CommonPostgreSQLFunctions::CommonPostgreSQLFunctions(
   try
   {
     itsDB.open(connectionOptions);
-    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+    boost::this_thread::sleep_for(boost::chrono::milliseconds(1000));
 
     if (itsDB.isConnected())
       itsPostgreDataTypes = itsDB.dataTypes();
