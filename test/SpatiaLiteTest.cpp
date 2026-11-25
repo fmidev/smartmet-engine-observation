@@ -14,6 +14,7 @@
 #include "LocationDataItem.h"
 #include "MagnetometerDataItem.h"
 #include "MovingLocationItem.h"
+#include "ObservationMemoryCache.h"
 #include "Settings.h"
 #include "MobileExternalDataItem.h"
 #include "SpatiaLite.h"
@@ -448,4 +449,42 @@ TEST_CASE("A corrected magnetometer observation replaces the cached one")
   }
   REQUIRE(query_number(file.path, "SELECT count(*) FROM magnetometer_data") == 1);
   REQUIRE(query_number(file.path, "SELECT x FROM magnetometer_data") == 2);
+}
+
+TEST_CASE("An observation without a data source is the same in the memory cache")
+{
+  EngineParametersPtr params = make_parameters();
+  SpatiaLiteCacheParameters options(params);
+
+  // The data source is unknown (NULL in the database), as for most observations
+  DataItem item;
+  item.fmisid = 101004;
+  item.measurand_id = 1;
+  item.producer_id = 1;
+  item.data_time = Fmi::DateTime::from_string("2026-09-01 09:00:00");
+  item.modified_last = Fmi::DateTime::from_string("2026-09-01 09:01:00");
+  item.data_value = 12.5;
+  item.data_quality = 1;
+  REQUIRE(item.data_source == -1);
+
+  for (const std::string table : {"observation_data", "weather_data"})
+  {
+    TemporaryCacheFile file;
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({"observation_data", "weather_data_qc"});
+
+    InsertStatus status(100);
+    REQUIRE(db.fillDataCache(table, {item}, status) == 1);
+
+    // The memory cache is initialized from the disk cache at startup
+    auto cache = std::make_unique<ObservationMemoryCache>();
+    auto starttime = Fmi::DateTime::from_string("2026-09-01 00:00:00");
+    if (table == "observation_data")
+      db.initObservationMemoryCache(starttime, cache);
+    else
+      db.initExtMemoryCache(starttime, cache);
+
+    // The first update reads the observation again from the database: nothing is new
+    REQUIRE(cache->fill({item}) == 0);
+  }
 }

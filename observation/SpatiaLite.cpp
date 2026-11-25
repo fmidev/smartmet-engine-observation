@@ -3362,7 +3362,8 @@ void SpatiaLite::initObservationMemoryCache(
       obs.producer_id = row.get<int>(6);
       obs.measurand_no = row.get<int>(7);
       obs.data_quality = row.get<int>(8);
-      obs.data_source = row.get<int>(9);
+      if (row.column_type(9) != SQLITE_NULL)  // NULL stays -1 as in all other readers
+        obs.data_source = row.get<int>(9);
       observations.emplace_back(obs);
     }
 
@@ -3412,7 +3413,8 @@ void SpatiaLite::initExtMemoryCache(const Fmi::DateTime &starttime,
       obs.producer_id = row.get<int>(6);
       obs.measurand_no = row.get<int>(7);
       obs.data_quality = row.get<int>(8);
-      obs.data_source = row.get<int>(9);
+      if (row.column_type(9) != SQLITE_NULL)  // NULL stays -1 as in all other readers
+        obs.data_source = row.get<int>(9);
       observations.emplace_back(obs);
     }
 
