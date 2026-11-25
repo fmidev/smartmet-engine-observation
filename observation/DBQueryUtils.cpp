@@ -300,7 +300,7 @@ struct SpecialParamEntry
   int mid1 = 0, mid2 = 0, mid3 = 0;  // pre-resolved measurand IDs
   std::array<int, 5> cla_mids{};
   std::array<int, 5> clhb_mids{};
-  int measurand_id = 0;       // for DataSource: the pre-resolved measurand
+  int measurand_id = 0;       // for DataSource/DataQuality: the pre-resolved measurand
   std::string sensor_number;  // for DataSource/DataQuality
 };
 
@@ -469,6 +469,19 @@ SpecialParamEntry buildSpecialParamEntry(const std::string& name,
   {
     entry.kind = SpecialParamEntry::Kind::DataQuality;
     entry.sensor_number = name.substr(name.rfind('_') + 1);
+    // The flag is that of the parameter named, which must be one of the requested parameters
+    const auto namepos = name.find("_data_quality_sensornumber_");
+    if (namepos != std::string::npos)
+    {
+      entry.measurand_id = -1;
+      const auto masterParamName = name.substr(0, namepos) + "_sensornumber_";
+      for (const auto& item : qmap.parameterNameIdMap)
+        if (boost::algorithm::starts_with(item.first, masterParamName))
+        {
+          entry.measurand_id = item.second;
+          break;
+        }
+    }
     return entry;
   }
   entry.kind = SpecialParamEntry::Kind::Other;
@@ -861,12 +874,20 @@ TS::Value dataSourceValue(const SpecialParamEntry &sp, const GroupData &group_da
   return get_sensor_value(mit->second, sp.sensor_number, DataFieldSpecifier::DataSource);
 }
 
-// Resolve the data_quality value for a DataQuality entry ("last match wins").
+// Resolve the data_quality value for a DataQuality entry.
 TS::Value dataQualityValue(const SpecialParamEntry &sp,
                            const GroupData &group_data,
                            const PrecomputedParams &procParams)
 {
   TS::Value val = TS::None();
+  if (sp.measurand_id != 0)
+  {
+    const auto mit = group_data.find(sp.measurand_id);
+    if (mit != group_data.end())
+      val = get_sensor_value(mit->second, sp.sensor_number, DataFieldSpecifier::DataQuality);
+    return val;
+  }
+  // The parameter is not known: "last match wins"
   for (const int mid : procParams.all_quality_measurand_ids)
   {
     const auto mit = group_data.find(mid);
