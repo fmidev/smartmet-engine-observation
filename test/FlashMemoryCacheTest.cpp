@@ -145,3 +145,18 @@ TEST_CASE("Flash memory cache generations")
     REQUIRE(generation(cache, 15, 25, A) == g);
   }
 }
+
+TEST_CASE("Flash memory cache keeps the strokes at its start time")
+{
+  // The cache answers requests starting at its start time, so a stroke at that time must stay
+  FlashMemoryCache cache;
+  auto old_stroke = stroke(-1, 25, 60.5, 1);
+  auto first_stroke = stroke(0, 25, 60.5, 2);
+  auto later_stroke = stroke(1, 25, 60.5, 3);
+  old_stroke.multiplicity = first_stroke.multiplicity = later_stroke.multiplicity = 1;
+  cache.fill({old_stroke, first_stroke, later_stroke});
+
+  cache.clean(t0);
+  REQUIRE(cache.getStartTime() == t0);
+  REQUIRE(cache.getFlashCount(t0, t0 + Fmi::Hours(1), {}).flashcount == 2);
+}

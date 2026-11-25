@@ -396,9 +396,10 @@ void FlashMemoryCache::clean(const Fmi::DateTime& newstarttime) const
 
     if (cache)
     {
-      // Find first position newer than the given start time
+      // Find first position at or after the given start time. The strokes at the start time
+      // are kept since the cache is used for requests starting from it.
 
-      auto pos = std::upper_bound(cache->begin(), cache->end(), newstarttime, ucmp);
+      auto pos = std::lower_bound(cache->begin(), cache->end(), newstarttime, lcmp);
 
       must_clean = (pos != cache->begin());
 
