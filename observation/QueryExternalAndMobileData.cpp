@@ -277,7 +277,7 @@ TS::TimeSeriesVectorPtr QueryExternalAndMobileData::executeQuery(
     Fmi::Database::PostgreSQLConnection &conn = db.getConnection();
     pqxx::result result_set = conn.executeNonTransaction(sqlStmt);
 
-    for (unsigned int i = 0; i <= queryfields.size(); i++)
+    for (unsigned int i = 0; i < queryfields.size(); i++)
       ret->emplace_back();
 
     TS::TimeSeriesGenerator::LocalTimeList tlist;
