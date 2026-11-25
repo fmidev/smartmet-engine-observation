@@ -12,6 +12,7 @@
 #include "InsertStatus.h"
 #include "Keywords.h"
 #include "LocationDataItem.h"
+#include "MovingLocationItem.h"
 #include "Settings.h"
 #include "MobileExternalDataItem.h"
 #include "SpatiaLite.h"
@@ -353,5 +354,43 @@ TEST_CASE("Strokes read back from the flash cache are the strokes stored")
       // The memory cache recognizes a stroke read again from the database by its hash
       REQUIRE(cached[i].hash_value() == strokes[i].hash_value());
     }
+  }
+}
+
+TEST_CASE("Moving stations are searched by area from the cached locations")
+{
+  EngineParametersPtr params = make_parameters();
+  SpatiaLiteCacheParameters options(params);
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({"observation_data"});
+
+    // One buoy inside the search area and one outside it
+    MovingLocationItems locations(2);
+    locations[0].station_id = 1001;
+    locations[0].lon = 25;
+    locations[0].lat = 60;
+    locations[1].station_id = 1002;
+    locations[1].lon = 5;
+    locations[1].lat = 70;
+    for (auto& location : locations)
+    {
+      location.sdate = Fmi::DateTime::from_string("2026-09-01 00:00:00");
+      location.edate = Fmi::DateTime::from_string("2026-09-02 00:00:00");
+    }
+
+    InsertStatus status(100);
+    REQUIRE(db.fillMovingLocationsCache(locations, status) == 2);
+
+    Settings settings;
+    settings.starttime = Fmi::DateTime::from_string("2026-09-01 06:00:00");
+    settings.endtime = Fmi::DateTime::from_string("2026-09-01 12:00:00");
+
+    Spine::Stations stations;
+    db.getMovingStations(stations, settings, "POLYGON((24 59,26 59,26 61,24 61,24 59))");
+    REQUIRE(stations.size() == 1);
+    REQUIRE(stations[0].fmisid == 1001);
   }
 }

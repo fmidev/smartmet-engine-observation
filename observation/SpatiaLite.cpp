@@ -3565,10 +3565,10 @@ void SpatiaLite::getMovingStations(Spine::Stations &stations,
     auto edate = Fmi::to_string(to_epoch(settings.endtime));
 
     std::string sqlStmt =
-        ("SELECT distinct station_id FROM moving_locations_v1 WHERE ((sdate BETWEEN " + sdate +
+        ("SELECT distinct station_id FROM moving_locations WHERE ((sdate BETWEEN " + sdate +
          " AND " + edate + ") OR (edate BETWEEN " + sdate + " AND " + edate +
          ") OR (sdate <= " + sdate + " AND edate >=" + edate +
-         ")) AND ST_Contains(ST_GeomFromText('" + wkt + "'),ST_MakePoint(lon, lat))");
+         ")) AND ST_Contains(ST_GeomFromText('" + wkt + "'),MakePoint(lon, lat))");
 
     if (itsDebug)
       std::cout << "SpatiaLite: " << sqlStmt << '\n';
