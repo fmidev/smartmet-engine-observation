@@ -3429,13 +3429,24 @@ void SpatiaLite::fetchWeatherDataQCData(const std::string &sqlStmt,
       int fmisid = row.get<int>(0);
       unsigned int obstime_db = row.get<int>(1);
       Fmi::DateTime obstime = Fmi::date_time::from_time_t(obstime_db);
-      // Get latitude, longitude, elevation from station info
-      const Spine::Station &s = stationInfo.getStation(fmisid, stationgroup_codes, obstime);
-
-      std::optional<double> latitude = s.latitude;
-      std::optional<double> longitude = s.longitude;
-      std::optional<double> elevation = s.elevation;
-      std::optional<std::string> stationtype = s.type;
+      // Get latitude, longitude, elevation from station info. The database may contain
+      // observations dated outside the validity period of the station: as for observation_data
+      // such a row is kept without the station information instead of failing the request.
+      double latitude = 0;
+      double longitude = 0;
+      double elevation = 0;
+      std::string stationtype;
+      try
+      {
+        const Spine::Station &s = stationInfo.getStation(fmisid, stationgroup_codes, obstime);
+        latitude = s.latitude;
+        longitude = s.longitude;
+        elevation = s.elevation;
+        stationtype = s.type;
+      }
+      catch (...)
+      {
+      }
 
       int measurand_id = row.get<int>(2);
       std::optional<double> data_value;
@@ -3461,8 +3472,7 @@ void SpatiaLite::fetchWeatherDataQCData(const std::string &sqlStmt,
                     measurand_no,
                     data_quality,
                     data_source};
-      LocationDataItem loc_item{
-          item, *longitude, *latitude, *elevation, stationtype ? *stationtype : "UNKNOWN"};
+      LocationDataItem loc_item{item, longitude, latitude, elevation, stationtype};
       cacheData.push_back(loc_item);
 
       fmisids.insert(fmisid);
