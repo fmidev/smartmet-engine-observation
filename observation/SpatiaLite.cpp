@@ -3015,10 +3015,11 @@ FlashDataItems SpatiaLite::readFlashCacheData(const Fmi::DateTime &starttime)
         "angle_indicator, signal_indicator, timing_indicator, stroke_status, "
         "data_source, modified_last AS modified_last, modified_by, "
         "X(stroke_location) AS longitude, "
-        "Y(stroke_location) AS latitude "
+        "Y(stroke_location) AS latitude, "
+        "stroke_time_fraction, created "
         "FROM flash_data "
         "WHERE stroke_time >= " +
-        starttimeString + " ORDER BY stroke_time, flash_id";
+        starttimeString + " ORDER BY stroke_time, stroke_time_fraction, flash_id";
 
     if (itsDebug)
       std::cout << "SpatiaLite: " << sql << '\n';
@@ -3031,9 +3032,6 @@ FlashDataItems SpatiaLite::readFlashCacheData(const Fmi::DateTime &starttime)
     for (auto row : qry)
     {
       FlashDataItem f;
-
-      // Note: For some reason the "created" column present in Oracle flashdata is not
-      // present in the cached flash_data.
 
       time_t stroke_time = row.get<int>(0);
       f.stroke_time = Fmi::date_time::from_time_t(stroke_time);
@@ -3060,6 +3058,11 @@ FlashDataItems SpatiaLite::readFlashCacheData(const Fmi::DateTime &starttime)
       // f.modified_by = row.get<int>(19);
       f.longitude = Fmi::stod(row.get<string>(20));
       f.latitude = Fmi::stod(row.get<string>(21));
+      // Without the fraction and the creation time the hash of the stroke would differ from
+      // that of the same stroke read from the database, and the memory cache would keep both
+      f.stroke_time_fraction = row.get<int>(22);
+      if (row.column_type(23) != SQLITE_NULL)
+        f.created = Fmi::date_time::from_time_t(row.get<int>(23));
 
       result.emplace_back(f);
     }

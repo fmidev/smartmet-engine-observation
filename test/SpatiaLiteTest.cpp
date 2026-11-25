@@ -321,3 +321,37 @@ TEST_CASE("Cached rows of an external producer are selected by the requested per
     }
   }
 }
+
+TEST_CASE("Strokes read back from the flash cache are the strokes stored")
+{
+  EngineParametersPtr params = make_parameters();
+  SpatiaLiteCacheParameters options(params);
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({"flash_data"});
+
+    // Two strokes of the same second, created before they were last modified
+    FlashDataItems strokes;
+    strokes.push_back(stroke(1, "2026-09-01 09:00:00", "2026-09-01 11:00:00"));
+    strokes.push_back(stroke(2, "2026-09-01 09:00:00", "2026-09-01 11:00:00"));
+    strokes[0].stroke_time_fraction = 300;
+    strokes[1].stroke_time_fraction = 700;
+    strokes[0].created = strokes[1].created = Fmi::DateTime::from_string("2026-09-01 09:01:00");
+
+    InsertStatus status(100);
+    REQUIRE(db.fillFlashDataCache(strokes, status) == 2);
+
+    auto cached = db.readFlashCacheData(Fmi::DateTime::from_string("2026-09-01 00:00:00"));
+    REQUIRE(cached.size() == 2);
+    for (std::size_t i = 0; i < 2; i++)
+    {
+      REQUIRE(cached[i].flash_id == strokes[i].flash_id);
+      REQUIRE(cached[i].stroke_time_fraction == strokes[i].stroke_time_fraction);
+      REQUIRE(cached[i].created == strokes[i].created);
+      // The memory cache recognizes a stroke read again from the database by its hash
+      REQUIRE(cached[i].hash_value() == strokes[i].hash_value());
+    }
+  }
+}
