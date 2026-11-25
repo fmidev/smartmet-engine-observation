@@ -7,6 +7,7 @@
 #endif
 
 #include "Property.h"
+#include <macgyver/DateTime.h>
 #include <any>
 #include <memory>
 #include <string>
@@ -69,4 +70,15 @@ TEST_CASE("Null tests are rendered as IS NULL and IS NOT NULL")
   CHECK(isnotnull.get("name", std::any())->getExpression("view") == "view.name IS NOT NULL");
   CHECK(isnotnull.get("name", std::any())->getExpression("view", "postgresql") ==
         "view.name IS NOT NULL");
+}
+
+TEST_CASE("A time is a quoted literal for PostgreSQL")
+{
+  Property::IsGreaterThanOrEqualTo op;
+  auto t = Fmi::DateTime::from_string("2024-01-02 03:04:05");
+  CHECK(op.get("obstime", std::any(t))->getExpression("view", "postgresql") ==
+        "view.obstime >= '2024-Jan-02 03:04:05'");
+  // The Oracle form is not changed
+  CHECK(op.get("obstime", std::any(t))->getExpression("view") ==
+        "view.obstime >= TO_DATE('2024-Jan-02 03:04:05','YYYY-MM-DD HH24:MI:SS')");
 }

@@ -181,7 +181,7 @@ Fmi::TypeMap<TypeConv> create_value_to_string_converter()
           return "TO_DATE('" + Fmi::to_simple_string(std::any_cast<Fmi::DateTime>(value)) +
                  "','YYYY-MM-DD HH24:MI:SS')";
         // PostgreSQL
-        return Fmi::to_simple_string(std::any_cast<Fmi::DateTime>(value));
+        return "'" + Fmi::to_simple_string(std::any_cast<Fmi::DateTime>(value)) + "'";
       },
       "Fmi::DateTime");
   return conv;
