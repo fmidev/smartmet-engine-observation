@@ -1120,8 +1120,14 @@ void DBQueryUtils::addDependentMeasurandIds(QueryMapping &ret,
                                             const std::string &name,
                                             const std::string &stationtype) const
 {
+  // The measurands are read from the default sensor (-1) also when the regular parameters of
+  // the request name their sensors, otherwise the derived parameter would get no data
   auto push = [&](const char *pname)
-  { ret.measurandIds.push_back(Fmi::stoi(itsParameterMap->getParameter(pname, stationtype))); };
+  {
+    const int mid = Fmi::stoi(itsParameterMap->getParameter(pname, stationtype));
+    ret.measurandIds.push_back(mid);
+    ret.sensorNumberToMeasurandIds[-1].insert(mid);
+  };
 
   if (name.find("windcompass") != std::string::npos)
   {

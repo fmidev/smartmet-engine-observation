@@ -32,6 +32,7 @@ class Utils : public DBQueryUtils
   explicit Utils(const ParameterMapPtr& pm) : DBQueryUtils(pm) {}
   using DBQueryUtils::buildQueryMapping;
   using DBQueryUtils::buildTimeSeriesFromObservations;
+  using DBQueryUtils::getSensorQueryCondition;
 };
 
 LocationDataItem observation(int fmisid, const std::string& time, double value)
@@ -168,4 +169,34 @@ TEST_CASE("A quality flag parameter gives the flag of its own parameter")
   REQUIRE(result->at(1).front().value == TS::Value(15.0));
   REQUIRE(result->at(2).front().value == TS::Value(1));
   REQUIRE(result->at(3).front().value == TS::Value(5));
+}
+
+TEST_CASE("The measurands of a derived parameter are read from the default sensor")
+{
+  auto pm = std::make_shared<ParameterMap>();
+  pm->addStationParameterMap("t2m", {{stationtype, "1"}});
+  pm->addStationParameterMap("winddirection", {{stationtype, "20"}});
+  ParameterMapPtr parametermap = pm;
+  Utils utils(parametermap);
+
+  Settings settings;
+  settings.stationtype = stationtype;
+  settings.parameters.emplace_back("t2m", Spine::Parameter::Type::Data);
+  settings.parameters.emplace_back("windcompass8", Spine::Parameter::Type::DataDerived);
+
+  SECTION("no sensor is named")
+  {
+    auto qmap = utils.buildQueryMapping(settings, stationtype, false);
+    REQUIRE(Utils::getSensorQueryCondition(qmap.sensorNumberToMeasurandIds) ==
+            "AND data.measurand_no = 1 ");
+  }
+
+  SECTION("the only regular parameter names a sensor")
+  {
+    // The wind direction is not asked from sensor 2, and must not be left out
+    settings.parameters[0].setSensorNumber(2);
+    auto qmap = utils.buildQueryMapping(settings, stationtype, false);
+    REQUIRE(Utils::getSensorQueryCondition(qmap.sensorNumberToMeasurandIds) ==
+            "AND ((data.sensor_no = 2 AND data.measurand_id = 1) OR data.measurand_no = 1) ");
+  }
 }
