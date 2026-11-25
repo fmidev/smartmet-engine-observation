@@ -468,12 +468,14 @@ std::string ExternalAndMobileDBInfo::measurandFieldname(int measurandId) const
         return "decreased_visibility";
       case 11:
         return "exceptional_weather";
+      // Lower case: PostgreSQL folds the unquoted column aliases, and the values are
+      // searched from the result by these names
       case 12:
-        return "ABC_activation";
+        return "abc_activation";
       case 13:
-        return "ESC_activation";
+        return "esc_activation";
       case 14:
-        return "ASR_activation";
+        return "asr_activation";
       case 15:
         return "emergency_light";
       case 16:

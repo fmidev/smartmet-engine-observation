@@ -99,6 +99,33 @@ TEST_CASE("The database gives one time series for each requested parameter")
   REQUIRE(result->at(0).front().value == TS::Value(12.5));
 }
 
+TEST_CASE("RoadCloud measurands with upper case letters in their names have values")
+{
+  // PostgreSQL returns the names of the result columns in lower case
+  auto stations = std::make_shared<FmiIoTStations>();
+  ExternalAndMobileProducerConfig config;
+  config.emplace("roadcloud",
+                 ExternalAndMobileProducerConfigItem(
+                     ProducerId(1), Measurands{{"abc_activation", 12}}, "ext_obsdata"));
+
+  StationtypeConfig stationtypes;
+  ParameterMapPtr parametermap = std::make_shared<ParameterMap>();
+  PostgreSQLObsDB db(test_database(), stationtypes, parametermap);
+  create_observation(db, 1, 12, 1);
+
+  QueryExternalAndMobileData query(config, stations);
+  Fmi::TimeZones timezones;
+  TS::TimeSeriesGeneratorOptions options;
+  options.startTime = Fmi::DateTime::from_string("2026-09-01 09:00:00");
+  options.endTime = Fmi::DateTime::from_string("2026-09-01 12:00:00");
+
+  auto result = query.values(db, request("roadcloud", "abc_activation"), options, timezones);
+  REQUIRE(result);
+  REQUIRE(result->size() == 1);
+  REQUIRE(result->at(0).size() == 1);
+  REQUIRE(result->at(0).front().value == TS::Value(1.0));
+}
+
 TEST_CASE("An ITMF request for an area without ITMF stations returns nothing")
 {
   const auto t1 = Fmi::DateTime::from_string("2000-01-01 00:00:00");
