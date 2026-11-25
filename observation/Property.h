@@ -193,6 +193,13 @@ class IsNull : public Base
     obj->set(property, std::any(std::string("NULL")), "");
     return obj;
   }
+
+  // NULL is a keyword here, not a string value to be quoted
+  NameType getExpression(const NameType& viewName,
+                         const std::string& /* database */ = "oracle") const override
+  {
+    return viewName + "." + getProperty() + " IS NULL";
+  }
 };
 
 class IsNotNull : public Base
@@ -207,6 +214,13 @@ class IsNotNull : public Base
     std::shared_ptr<IsNotNull> obj(new IsNotNull);
     obj->set(property, std::any(std::string("NULL")), "NOT");
     return obj;
+  }
+
+  // NULL is a keyword here, not a string value to be quoted
+  NameType getExpression(const NameType& viewName,
+                         const std::string& /* database */ = "oracle") const override
+  {
+    return viewName + "." + getProperty() + " IS NOT NULL";
   }
 };
 

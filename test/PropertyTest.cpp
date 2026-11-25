@@ -57,3 +57,16 @@ TEST_CASE("PostgreSQL rendering also escapes single quotes")
   auto expr = op.get("name", std::any(std::string("a'b")))->getExpression("view", "postgresql");
   CHECK(expr == "view.name = 'a''b'");
 }
+
+TEST_CASE("Null tests are rendered as IS NULL and IS NOT NULL")
+{
+  Property::IsNull isnull;
+  CHECK(isnull.get("name", std::any())->getExpression("view") == "view.name IS NULL");
+  CHECK(isnull.get("name", std::any())->getExpression("view", "postgresql") ==
+        "view.name IS NULL");
+
+  Property::IsNotNull isnotnull;
+  CHECK(isnotnull.get("name", std::any())->getExpression("view") == "view.name IS NOT NULL");
+  CHECK(isnotnull.get("name", std::any())->getExpression("view", "postgresql") ==
+        "view.name IS NOT NULL");
+}
