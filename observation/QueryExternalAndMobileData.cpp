@@ -161,6 +161,10 @@ std::optional<std::string> buildSqlStatement(const Settings &settings,
     station_ids.push_back(item->station_id);
   }
 
+  // An empty station list would mean no station restriction at all in the query
+  if (!settings.wktArea.empty() && station_ids.empty())
+    return {};
+
   return dbInfo.sqlSelect(
       measurandIds, settings.starttime, settings.endtime, station_ids, settings.dataFilter);
 }
