@@ -2624,6 +2624,12 @@ const char *magnetometer_sql =
     " VALUES (:station_id, :magnetometer, :level, :data_time, :x, :y, :z, :t, :f,"
     " :data_quality, :modified_last)";
 
+// The table has no primary key, hence an earlier version of the observation is removed
+// explicitly. Otherwise a corrected observation would be cached next to the original one.
+const char *magnetometer_delete_sql =
+    "DELETE FROM magnetometer_data WHERE station_id = :station_id AND"
+    " magnetometer = :magnetometer AND level = :level AND data_time = :data_time";
+
 void bindMagnetometerItem(sqlite3pp::command &cmd, const MagnetometerDataItem &item)
 {
   cmd.bind(":station_id", item.fmisid);
@@ -2686,6 +2692,13 @@ std::size_t SpatiaLite::fillMagnetometerDataCache(const MagnetometerDataItems &m
         sqlite3pp::command cmd(itsDB, magnetometer_sql);
         try
         {
+          sqlite3pp::command delete_cmd(itsDB, magnetometer_delete_sql);
+          delete_cmd.bind(":station_id", item.fmisid);
+          delete_cmd.bind(":magnetometer", item.magnetometer, sqlite3pp::nocopy);
+          delete_cmd.bind(":level", item.level);
+          delete_cmd.bind(":data_time", to_epoch(item.data_time));
+          execute(delete_cmd);
+
           bindMagnetometerItem(cmd, item);
           execute(cmd);
           cmd.reset();

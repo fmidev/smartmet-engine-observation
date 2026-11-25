@@ -12,6 +12,7 @@
 #include "InsertStatus.h"
 #include "Keywords.h"
 #include "LocationDataItem.h"
+#include "MagnetometerDataItem.h"
 #include "MovingLocationItem.h"
 #include "Settings.h"
 #include "MobileExternalDataItem.h"
@@ -393,4 +394,58 @@ TEST_CASE("Moving stations are searched by area from the cached locations")
     REQUIRE(stations.size() == 1);
     REQUIRE(stations[0].fmisid == 1001);
   }
+}
+
+namespace
+{
+// The first column of the first row of a query made directly to the cache file
+double query_number(const std::filesystem::path& path, const std::string& sql)
+{
+  sqlite3* db = nullptr;
+  REQUIRE(sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK);
+  sqlite3_stmt* stmt = nullptr;
+  REQUIRE(sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK);
+  REQUIRE(sqlite3_step(stmt) == SQLITE_ROW);
+  double value = sqlite3_column_double(stmt, 0);
+  sqlite3_finalize(stmt);
+  sqlite3_close(db);
+  return value;
+}
+
+MagnetometerDataItem magnetometer_observation(double x, const std::string& modified)
+{
+  MagnetometerDataItem item;
+  item.fmisid = 101004;
+  item.magnetometer = "NUR";
+  item.level = 110;
+  item.data_time = Fmi::DateTime::from_string("2026-09-01 09:00:00");
+  item.x = x;
+  item.modified_last = Fmi::DateTime::from_string(modified);
+  return item;
+}
+}  // namespace
+
+TEST_CASE("A corrected magnetometer observation replaces the cached one")
+{
+  EngineParametersPtr params = make_parameters();
+  SpatiaLiteCacheParameters options(params);
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({"magnetometer_data"});
+
+    InsertStatus status(100);
+    REQUIRE(db.fillMagnetometerDataCache({magnetometer_observation(1, "2026-09-01 09:01:00")},
+                                         status) == 1);
+    // The same observation with a new value, and once more after a restart has emptied the
+    // memory of what has been inserted
+    REQUIRE(db.fillMagnetometerDataCache({magnetometer_observation(2, "2026-09-01 10:00:00")},
+                                         status) == 1);
+    InsertStatus status_after_restart(100);
+    REQUIRE(db.fillMagnetometerDataCache({magnetometer_observation(2, "2026-09-01 10:00:00")},
+                                         status_after_restart) == 1);
+  }
+  REQUIRE(query_number(file.path, "SELECT count(*) FROM magnetometer_data") == 1);
+  REQUIRE(query_number(file.path, "SELECT x FROM magnetometer_data") == 2);
 }
