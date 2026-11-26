@@ -388,8 +388,7 @@ TS::TimeSeriesVectorPtr DatabaseDriverBase::checkForEmptyQuery(
       {
         for (const auto& t : tlist)
         {
-          if (fmisidPlaceParams.size() == 2)
-            ts_place.push_back(TS::TimedValue(t, tfmisid.tag));
+          ts_place.push_back(TS::TimedValue(t, tfmisid.tag));
           ts_fmisid.push_back(TS::TimedValue(t, tfmisid.fmisid));
         }
       }
@@ -406,6 +405,8 @@ TS::TimeSeriesVectorPtr DatabaseDriverBase::checkForEmptyQuery(
           result->emplace_back(ts_place);
         }
       }
+      else if (!fmisidPlaceParams.empty() && fmisidPlaceParams.front()->name() == "place")
+        result->emplace_back(ts_place);
       else
         result->emplace_back(ts_fmisid);
     }
