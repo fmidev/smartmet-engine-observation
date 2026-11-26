@@ -39,6 +39,26 @@ Fmi::Database::PostgreSQLConnectionOptions test_database()
   return options;
 }
 
+// The tests need a PostgreSQL server. Without one (as in the CI containers) they are skipped.
+bool database_available()
+{
+  static const bool available = []
+  {
+    try
+    {
+      Fmi::Database::PostgreSQLConnection conn(test_database());
+      return conn.isConnected();
+    }
+    catch (...)
+    {
+      return false;
+    }
+  }();
+  if (!available)
+    WARN("No test database at smartmet-test:5444, test skipped");
+  return available;
+}
+
 // The tables of mobile observations as temporary tables of the session, with one observation
 // of the given producer and measurand
 void create_observation(PostgreSQLObsDB& db, int producer, int measurand, double value)
@@ -75,6 +95,9 @@ Settings request(const std::string& producer, const std::string& parameter)
 
 TEST_CASE("The database gives one time series for each requested parameter")
 {
+  if (!database_available())
+    return;
+
   auto stations = std::make_shared<FmiIoTStations>();
   ExternalAndMobileProducerConfig config;
   config.emplace("fmi_iot",
@@ -101,6 +124,9 @@ TEST_CASE("The database gives one time series for each requested parameter")
 
 TEST_CASE("RoadCloud measurands with upper case letters in their names have values")
 {
+  if (!database_available())
+    return;
+
   // PostgreSQL returns the names of the result columns in lower case
   auto stations = std::make_shared<FmiIoTStations>();
   ExternalAndMobileProducerConfig config;
@@ -128,6 +154,9 @@ TEST_CASE("RoadCloud measurands with upper case letters in their names have valu
 
 TEST_CASE("An ITMF request for an area without ITMF stations returns nothing")
 {
+  if (!database_available())
+    return;
+
   const auto t1 = Fmi::DateTime::from_string("2000-01-01 00:00:00");
   const auto t2 = Fmi::DateTime::from_string("2100-01-01 00:00:00");
 
