@@ -325,6 +325,43 @@ TEST_CASE("Cached rows of an external producer are selected by the requested per
   }
 }
 
+TEST_CASE("Cached NetAtmo observations are selected by a WKT area")
+{
+  EngineParametersPtr params = make_parameters();
+  params->externalAndMobileProducerConfig.emplace(
+      NETATMO_PRODUCER,
+      ExternalAndMobileProducerConfigItem(ProducerId(3), Measurands{{"temperature", 37}}, "ext_obsdata"));
+  SpatiaLiteCacheParameters options(params);
+  Fmi::TimeZones timezones;
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({NETATMO_DATA_TABLE});
+
+    MobileExternalDataItems observations;
+    observations.push_back(external_observation(3, 37, "2026-09-01 09:00:00", 12.5));
+    InsertStatus status(100);
+    REQUIRE(db.fillNetAtmoCache(observations, status) == 1);
+
+    // The observation is at 25,60
+    Settings settings = external_request(NETATMO_PRODUCER);
+    settings.parameters.clear();
+    settings.parameters.emplace_back("temperature", Spine::Parameter::Type::Data);
+    settings.wktArea = "POLYGON ((24 59,24 61,26 61,26 59,24 59))";
+    TS::TimeSeriesVectorPtr result;
+    REQUIRE_NOTHROW(result = db.getNetAtmoData(settings, timezones));
+    REQUIRE(result->size() == 1);
+    REQUIRE(result->at(0).size() == 1);
+    REQUIRE(result->at(0).at(0).value == TS::Value(12.5));
+
+    settings.wktArea = "POLYGON ((20 59,20 61,22 61,22 59,20 59))";
+    REQUIRE_NOTHROW(result = db.getNetAtmoData(settings, timezones));
+    REQUIRE(result->size() == 1);
+    REQUIRE(result->at(0).empty());
+  }
+}
+
 TEST_CASE("Strokes read back from the flash cache are the strokes stored")
 {
   EngineParametersPtr params = make_parameters();

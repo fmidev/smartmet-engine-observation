@@ -30,7 +30,8 @@ void add_where_conditions(std::string &sqlStmt,
                           const Fmi::DateTime &endtime,
                           const std::string &wktAreaFilter,
                           const DataFilter &dataFilter,
-                          bool epochTimes = false)
+                          bool epochTimes = false,
+                          bool stationJoined = false)
 {
   if (!measurandIds.empty())
   {
@@ -90,8 +91,9 @@ void add_where_conditions(std::string &sqlStmt,
 
       sqlStmt += " AND ST_Contains(ST_GeomFromText('";
       sqlStmt += wktAreaFilter;
-      sqlStmt += ("', 4326), " +
-                  std::string(((producer == NETATMO_PRODUCER) ? "stat.geom)" : "obs.geom)")));
+      sqlStmt += ("', 4326), " + std::string(((producer == NETATMO_PRODUCER && stationJoined)
+                                                     ? "stat.geom)"
+                                                     : "obs.geom)")));
     }
   }
 
@@ -233,8 +235,17 @@ std::string ExternalAndMobileDBInfo::sqlSelect(const std::vector<int> &measurand
     throw Fmi::Exception(BCP, "SQL select not defined for producer " + producerName);
   }
 
-  add_where_conditions(
-      sqlStmt, producerName, measurandIds, starttime, endtime, wktAreaFilter, dataFilter);
+  // Only the NetAtmo query of the observation database joins the station table (the caches
+  // store the coordinates of each observation)
+  add_where_conditions(sqlStmt,
+                       producerName,
+                       measurandIds,
+                       starttime,
+                       endtime,
+                       wktAreaFilter,
+                       dataFilter,
+                       false,
+                       producerName == NETATMO_PRODUCER);
 
   if (producerName == ROADCLOUD_PRODUCER)
     sqlStmt +=
