@@ -96,7 +96,7 @@ std::ostream& operator<<(std::ostream& out, const Engine::Observation::Settings&
     wktString.resize(50);
     wktString += " ... ";
   }
-  std::cout << "wktArea: " << wktString << '\n';
+  out << "wktArea: " << wktString << '\n';
   out << "starttime: " << settings.starttime << '\n';
   out << "endtime: " << settings.endtime << '\n';
   if (settings.wantedtime)
