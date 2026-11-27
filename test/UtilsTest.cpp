@@ -424,3 +424,18 @@ TEST_CASE("Road weather precipitation to wawa conversion")
     REQUIRE_FALSE(calcRoadWaWa(1, 20));
   }
 }
+
+// A late observation older than the start of a cache must not make the cache claim it holds
+// the whole period before its start. Only a fake cache takes its start from the data.
+TEST_CASE("A cache fill never moves the start of the cache earlier")
+{
+  const auto t1 = Fmi::DateTime::from_string("2026-11-01 00:00:00");
+  const auto t2 = Fmi::DateTime::from_string("2026-11-02 00:00:00");
+  const auto nadt = Fmi::DateTime::NOT_A_DATE_TIME;
+
+  CHECK(cache_start_after_fill(t2, t1, false) == t2);  // late old observation
+  CHECK(cache_start_after_fill(t1, t2, false) == t2);  // the old data is gone
+  CHECK(cache_start_after_fill(nadt, t1, false) == t1);  // the first fill
+  CHECK(cache_start_after_fill(t2, nadt, false) == t2);  // nothing in the cache
+  CHECK(cache_start_after_fill(t2, t1, true) == t1);  // fake cache
+}

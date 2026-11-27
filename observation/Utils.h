@@ -87,6 +87,19 @@ Fmi::DateTime day_end(const Fmi::DateTime& t);
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief The start of the cached period after a cache fill
+ *
+ * A fill never moves the start earlier: a late observation older than the
+ * start does not mean the cache holds the whole period before it. A fake
+ * cache is filled with a fixed period, which sets its start.
+ */
+// ----------------------------------------------------------------------
+Fmi::DateTime cache_start_after_fill(const Fmi::DateTime& current,
+                                     const Fmi::DateTime& oldest,
+                                     bool fake_cache);
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Write message to std::cout if quiet flag is false
  */
 // ----------------------------------------------------------------------

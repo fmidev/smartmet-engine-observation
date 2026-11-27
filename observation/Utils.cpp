@@ -321,6 +321,17 @@ Fmi::DateTime day_end(const Fmi::DateTime& t)
   return tmp;
 }
 
+Fmi::DateTime cache_start_after_fill(const Fmi::DateTime& current,
+                                     const Fmi::DateTime& oldest,
+                                     bool fake_cache)
+{
+  if (fake_cache || current.is_not_a_date_time())
+    return oldest;
+  if (oldest.is_not_a_date_time())
+    return current;
+  return std::max(current, oldest);
+}
+
 void logMessage(const std::string& message, bool quiet)
 {
   try

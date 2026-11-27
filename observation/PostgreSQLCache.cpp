@@ -512,7 +512,8 @@ std::size_t PostgreSQLCache::fillFlashDataCache(const FlashDataItems &flashCache
     auto start = conn->getOldestFlashTime();
     auto end = conn->getLatestFlashTime();
     Spine::WriteLock lock(itsFlashTimeIntervalMutex);
-    itsFlashTimeIntervalStart = start;
+    itsFlashTimeIntervalStart = Utils::cache_start_after_fill(
+        itsFlashTimeIntervalStart, start, isFakeCache(FLASH_DATA_TABLE));
     itsFlashTimeIntervalEnd = end;
 
     return sz;
@@ -581,7 +582,8 @@ std::size_t PostgreSQLCache::fillDataCache(const DataItems &cacheData) const
     auto start = conn->getOldestObservationTime();
     auto end = conn->getLatestObservationTime();
     Spine::WriteLock lock(itsTimeIntervalMutex);
-    itsTimeIntervalStart = start;
+    itsTimeIntervalStart = Utils::cache_start_after_fill(
+        itsTimeIntervalStart, start, isFakeCache(OBSERVATION_DATA_TABLE));
     itsTimeIntervalEnd = end;
     return sz;
   }
@@ -602,7 +604,8 @@ std::size_t PostgreSQLCache::fillMovingLocationsCache(const MovingLocationItems 
     auto start = conn->getOldestObservationTime();
     auto end = conn->getLatestObservationTime();
     Spine::WriteLock lock(itsTimeIntervalMutex);
-    itsTimeIntervalStart = start;
+    itsTimeIntervalStart = Utils::cache_start_after_fill(
+        itsTimeIntervalStart, start, isFakeCache(OBSERVATION_DATA_TABLE));
     itsTimeIntervalEnd = end;
     return sz;
   }
@@ -667,7 +670,8 @@ std::size_t PostgreSQLCache::fillWeatherDataQCCache(const DataItems &cacheData) 
     auto start = conn->getOldestWeatherDataQCTime();
     auto end = conn->getLatestWeatherDataQCTime();
     Spine::WriteLock lock(itsTimeIntervalMutex);
-    itsWeatherDataQCTimeIntervalStart = start;
+    itsWeatherDataQCTimeIntervalStart = Utils::cache_start_after_fill(
+        itsWeatherDataQCTimeIntervalStart, start, isFakeCache(WEATHER_DATA_QC_TABLE));
     itsWeatherDataQCTimeIntervalEnd = end;
     return sz;
   }
