@@ -35,8 +35,8 @@ BuildRequires: make
 BuildRequires: rpm-build
 BuildRequires: smartmet-engine-geonames-devel >= 26.10.17
 BuildRequires: smartmet-library-locus-devel >= 26.10.17
-BuildRequires: smartmet-library-macgyver-devel >= 26.11.6
-BuildRequires: smartmet-library-spine-devel >= 26.11.4
+BuildRequires: smartmet-library-macgyver-devel >= 26.11.26
+BuildRequires: smartmet-library-spine-devel >= 26.11.26
 BuildRequires: smartmet-library-timeseries-devel >= 26.11.4
 BuildRequires: sqlite3pp-devel >= 1.0.9
 BuildRequires: curl-devel >= 7.61.0
@@ -53,7 +53,7 @@ Requires: libatomic
 Requires: smartmet-engine-geonames >= 26.10.17
 Requires: smartmet-library-locus >= 26.10.17
 Requires: smartmet-library-macgyver >= 26.11.6
-Requires: smartmet-library-spine >= 26.11.4
+Requires: smartmet-library-spine >= 26.11.26
 Requires: smartmet-library-timeseries >= 26.11.4
 Requires: smartmet-server >= 26.10.17
 Requires: unixODBC
@@ -109,10 +109,10 @@ Obsoletes: smartmet-brainstorm-obsengine-debuginfo < 16.11.1
 #TestRequires: bzip2-devel
 #TestRequires: zlib-devel
 #TestRequires: smartmet-engine-geonames-devel
-#TestRequires: smartmet-library-macgyver-devel
+#TestRequires: smartmet-library-macgyver-devel >= 26.11.26
 #TestRequires: smartmet-library-timeseries
 #TestRequires: smartmet-library-timeseries-devel
-#TestRequires: smartmet-library-spine
+#TestRequires: smartmet-library-spine >= 26.11.16
 #TestRequires: smartmet-test-data >= 26.10.19
 
 Requires: libspatialite50

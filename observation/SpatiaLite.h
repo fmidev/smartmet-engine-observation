@@ -500,6 +500,7 @@ class SpatiaLite : public CommonDatabaseFunctions
   const ExternalAndMobileProducerConfig &itsExternalAndMobileProducerConfig;
 
   bool itsReadOnly = false;
+  int itsBusyTimeout = 0;  // milliseconds
 
   // sqlite3pp never throws from command::execute() or transaction::commit(), it only
   // returns the sqlite3 result code. These wrappers turn a failure into an exception so

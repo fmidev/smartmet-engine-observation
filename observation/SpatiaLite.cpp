@@ -14,8 +14,11 @@
 #include "SpatiaLiteOptions.h"
 #include "StationInfo.h"
 #include "Utils.h"
+#include <boost/chrono.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
+#include <boost/thread.hpp>
 #include <fmt/format.h>
+#include <macgyver/Cancellation.h>
 #include <macgyver/Exception.h>
 #include <macgyver/Join.h>
 #include <macgyver/LocalDateTime.h>
@@ -63,6 +66,64 @@ using Fmi::date_time::from_time_t;
 namespace
 {
 const Fmi::DateTime ptime_epoch_start = from_time_t(0);
+
+// SQLite calls the progress handler every this many virtual machine instructions, some tens
+// of microseconds
+const int progress_interval = 1000;
+
+// Progress handler: breaks off the statement of a cancelled request (Fmi::CancellationToken),
+// which then fails with SQLITE_INTERRUPT. The check marks the request interrupted, so the
+// server answers it with a 503. Background tasks filling the cache have no token and are
+// not interrupted. No exception may pass through SQLite.
+int interrupt_if_cancelled(void* /* unused */)
+{
+  try
+  {
+    Fmi::check_cancelled();
+    return 0;
+  }
+  catch (...)
+  {
+    return 1;
+  }
+}
+
+// Busy handler: waits for a lock held by another connection as sqlite3_busy_timeout() would,
+// but stops waiting once the request has been cancelled
+int wait_unless_cancelled(void* theTimeout, int theCount)
+{
+  static const int delays[] = {1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100};
+  static const int totals[] = {0, 1, 3, 8, 18, 33, 53, 78, 103, 128, 178, 228};
+  const int ndelays = static_cast<int>(sizeof(delays) / sizeof(delays[0]));
+  const int timeout = *static_cast<const int*>(theTimeout);
+
+  int delay = delays[ndelays - 1];
+  int prior = totals[ndelays - 1] + delay * (theCount - (ndelays - 1));
+  if (theCount < ndelays)
+  {
+    delay = delays[theCount];
+    prior = totals[theCount];
+  }
+  if (prior + delay > timeout)
+  {
+    delay = timeout - prior;
+    if (delay <= 0)
+      return 0;
+  }
+
+  try
+  {
+    Fmi::check_cancelled();
+    boost::this_thread::sleep_for(boost::chrono::milliseconds(delay));
+    Fmi::check_cancelled();
+    return 1;
+  }
+  catch (...)
+  {
+    // Cancelled or interrupted
+    return 0;
+  }
+}
 
 // Throw if a sqlite3 result code indicates a failure. sqlite3pp::command::execute() and
 // sqlite3pp::transaction::commit() do not throw, they only return the result code.
@@ -634,8 +695,11 @@ SpatiaLite::SpatiaLite(const std::string &spatialiteFile, const SpatiaLiteCacheP
                         SQLITE_OPEN_NOMUTEX);
     }
 
-    // timeout ms
-    itsDB.set_busy_timeout(options.sqlite.timeout);
+    // Statements and waits for locks of the requests which are cancelled are broken off
+    itsBusyTimeout = options.sqlite.timeout;
+    ::sqlite3_busy_handler(itsDB.sqlite3_handle(), wait_unless_cancelled, &itsBusyTimeout);
+    ::sqlite3_progress_handler(
+        itsDB.sqlite3_handle(), progress_interval, interrupt_if_cancelled, nullptr);
 
     // Default is fully synchronous (2), with WAL normal (1) is supposedly
     // better, for best speed we

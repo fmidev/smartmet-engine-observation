@@ -3,6 +3,7 @@
 #include "PostgreSQLDriverParameters.h"
 #include <boost/thread.hpp>
 #include <fmt/format.h>
+#include <macgyver/Cancellation.h>
 #include <macgyver/Exception.h>
 #include <macgyver/StringConversion.h>
 #include <sys/types.h>
@@ -162,6 +163,8 @@ std::shared_ptr<PostgreSQLObsDB> PostgreSQLObsDBConnectionPool::getConnection(
         std::cerr << "Warning: failed to get a connection from the PostgreSQL connection pool\n";
 
       // The timeout counter above assumes the sleep time here is one second. Should be rewritten.
+      // A cancelled request stops waiting, also where the sleep is not interrupted.
+      Fmi::check_cancelled();
       boost::this_thread::sleep_for(boost::chrono::milliseconds(1000));
     }
 
