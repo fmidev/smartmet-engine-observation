@@ -106,17 +106,9 @@ SpecialParameters::SpecialParameters()
   };
 
   // FIXME: miksi Station::distance on std::string?
+  // The distance is returned as the string it is stored in, as callers expect
   handler_map[DISTANCE_PARAM] = [](const SpecialParameters::Args& d) -> TS::Value
-  {
-    TS::Value value = TS::None();
-    if (!d.station.distance.empty())
-    {
-      Fmi::ValueFormatterParam vfp;
-      Fmi::ValueFormatter valueFormatter(vfp);
-      value = valueFormatter.format(Fmi::stod(d.station.distance), 1);
-    }
-    return d.station.distance;
-  };
+  { return d.station.distance; };
 
   handler_map[STATION_ELEVATION_PARAM] = [](const SpecialParameters::Args& d) -> TS::Value
   { return d.station.elevation; };
