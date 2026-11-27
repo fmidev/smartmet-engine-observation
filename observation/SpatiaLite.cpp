@@ -202,9 +202,22 @@ void bindAndExecuteMobileExternalItem(sqlite3pp::database &db,
                                       const std::string &tableName,
                                       const std::string &srid)
 {
-  const std::string obs_location =
-      "GeomFromText('POINT(" + Fmi::to_string("%.10g", item.longitude) + " " +
-      Fmi::to_string("%.10g", item.latitude) + ")', " + srid + ")";
+  const std::string lon = Fmi::to_string("%.10g", item.longitude);
+  const std::string lat = Fmi::to_string("%.10g", item.latitude);
+  const std::string obs_location = "GeomFromText('POINT(" + lon + " " + lat + ")', " + srid + ")";
+
+  // The table has no primary key, hence an earlier version of the observation is removed
+  // explicitly. Otherwise an observation read again would be cached next to the original one.
+  const std::string deleteStmt = "DELETE FROM " + tableName +
+                                 " WHERE prod_id = :prod_id AND mid = :mid AND"
+                                 " data_time = :data_time AND X(geom) = " +
+                                 lon + " AND Y(geom) = " + lat;
+  sqlite3pp::command delete_cmd(db, deleteStmt.c_str());
+  delete_cmd.bind(":prod_id", item.prod_id);
+  delete_cmd.bind(":mid", item.mid);
+  delete_cmd.bind(":data_time", to_epoch(item.data_time));
+  auto delete_rc = delete_cmd.execute();
+  check_sqlite_result(delete_rc, db.error_msg());
 
   const std::string sqlStmt =
       "INSERT OR IGNORE INTO " + tableName +
@@ -1088,6 +1101,11 @@ void SpatiaLite::createRoadCloudDataTable()
     execute(cmd);
     commit(xct);
 
+    // Observations read again are deleted by time before they are inserted
+    itsDB.execute(
+        "CREATE INDEX IF NOT EXISTS ext_obsdata_roadcloud_data_time_idx ON "
+        "ext_obsdata_roadcloud(data_time);");
+
     try
     {
       sqlite3pp::query qry(itsDB, "SELECT X(geom) AS latitude FROM ext_obsdata_roadcloud LIMIT 1");
@@ -1149,6 +1167,11 @@ void SpatiaLite::createNetAtmoDataTable()
 
     execute(cmd);
     commit(xct);
+
+    // Observations read again are deleted by time before they are inserted
+    itsDB.execute(
+        "CREATE INDEX IF NOT EXISTS ext_obsdata_netatmo_data_time_idx ON "
+        "ext_obsdata_netatmo(data_time);");
 
     try
     {
@@ -1212,6 +1235,11 @@ void SpatiaLite::createFmiIoTDataTable()
     execute(cmd);
     commit(xct);
 
+    // Observations read again are deleted by time before they are inserted
+    itsDB.execute(
+        "CREATE INDEX IF NOT EXISTS ext_obsdata_fmi_iot_data_time_idx ON "
+        "ext_obsdata_fmi_iot(data_time);");
+
     try
     {
       sqlite3pp::query qry(itsDB, "SELECT X(geom) AS latitude FROM ext_obsdata_fmi_iot LIMIT 1");
@@ -1273,6 +1301,11 @@ void SpatiaLite::createTapsiQcDataTable()
 
     execute(cmd);
     commit(xct);
+
+    // Observations read again are deleted by time before they are inserted
+    itsDB.execute(
+        "CREATE INDEX IF NOT EXISTS ext_obsdata_tapsi_qc_data_time_idx ON "
+        "ext_obsdata_tapsi_qc(data_time);");
 
     try
     {

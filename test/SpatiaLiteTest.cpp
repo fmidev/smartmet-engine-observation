@@ -525,3 +525,39 @@ TEST_CASE("An observation without a data source is the same in the memory cache"
     REQUIRE(cache->fill({item}) == 0);
   }
 }
+
+// The mobile and external cache tables have no key, so an observation read again (after a
+// restart, which empties the insert status, or as a correction) used to be stored twice
+TEST_CASE("An external observation cached again replaces the earlier one")
+{
+  EngineParametersPtr params = make_parameters();
+  params->externalAndMobileProducerConfig.emplace(
+      FMI_IOT_PRODUCER,
+      ExternalAndMobileProducerConfigItem(ProducerId(4), Measurands{{"ta", 8165}}, "ext_obsdata"));
+  SpatiaLiteCacheParameters options(params);
+  Fmi::TimeZones timezones;
+
+  TemporaryCacheFile file;
+  {
+    SpatiaLite db(file.path.string(), options);
+    db.createTables({FMI_IOT_DATA_TABLE});
+
+    MobileExternalDataItems observations;
+    observations.push_back(external_observation(4, 8165, "2026-09-01 09:00:00", 12.5));
+    {
+      InsertStatus status(100);
+      REQUIRE(db.fillFmiIoTCache(observations, status) == 1);
+    }
+    observations[0].data_value = 13.5;
+    {
+      InsertStatus status(100);
+      REQUIRE(db.fillFmiIoTCache(observations, status) == 1);
+    }
+
+    auto result = db.getFmiIoTData(external_request(FMI_IOT_PRODUCER), timezones);
+    REQUIRE(result->size() == 1);
+    REQUIRE(result->at(0).size() == 1);
+    REQUIRE(result->at(0).at(0).value == TS::Value(13.5));
+  }
+  REQUIRE(query_number(file.path, "SELECT COUNT(*) FROM ext_obsdata_fmi_iot") == 1);
+}
