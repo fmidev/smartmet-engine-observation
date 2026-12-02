@@ -89,6 +89,9 @@ class DatabaseDriverProxy : public DatabaseDriverInterface
                                         const Fmi::DateTime &from) const override;
 
  private:
+  // Lets the tests put a fake driver in place of the configured ones
+  friend class DatabaseDriverProxyTestAccess;
+
   const StationtypeConfig &itsStationtypeConfig;
   DatabaseDriverContainer itsDatabaseDriverContainer;
   std::set<DatabaseDriverBase *> itsDatabaseDriverSet;
