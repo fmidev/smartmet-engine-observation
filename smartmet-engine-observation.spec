@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-engine-%{DIRNAME}
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
-Version: 26.11.27
+Version: 26.12.2
 Release: 1%{?dist}.fmi
 License: FMI
 Group: SmartMet/Engines
@@ -34,10 +34,10 @@ BuildRequires: libatomic
 BuildRequires: make
 BuildRequires: rpm-build
 BuildRequires: smartmet-engine-geonames-devel >= 26.10.17
-BuildRequires: smartmet-library-locus-devel >= 26.10.17
-BuildRequires: smartmet-library-macgyver-devel >= 26.11.26
-BuildRequires: smartmet-library-spine-devel >= 26.11.26
-BuildRequires: smartmet-library-timeseries-devel >= 26.11.4
+BuildRequires: smartmet-library-locus-devel >= 26.12.2
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.2
+BuildRequires: smartmet-library-spine-devel >= 26.12.2
+BuildRequires: smartmet-library-timeseries-devel >= 26.12.2
 BuildRequires: sqlite3pp-devel >= 1.0.9
 BuildRequires: curl-devel >= 7.61.0
 BuildRequires: smartmet-utils-devel >= 26.10.15
@@ -51,10 +51,10 @@ Requires: %{smartmet_fmt}
 Requires: gdal312-libs
 Requires: libatomic
 Requires: smartmet-engine-geonames >= 26.10.17
-Requires: smartmet-library-locus >= 26.10.17
-Requires: smartmet-library-macgyver >= 26.11.6
-Requires: smartmet-library-spine >= 26.11.26
-Requires: smartmet-library-timeseries >= 26.11.4
+Requires: smartmet-library-locus >= 26.12.2
+Requires: smartmet-library-macgyver >= 26.12.2
+Requires: smartmet-library-spine >= 26.12.2
+Requires: smartmet-library-timeseries >= 26.12.2
 Requires: smartmet-server >= 26.10.17
 Requires: unixODBC
 
@@ -109,10 +109,10 @@ Obsoletes: smartmet-brainstorm-obsengine-debuginfo < 16.11.1
 #TestRequires: bzip2-devel
 #TestRequires: zlib-devel
 #TestRequires: smartmet-engine-geonames-devel
-#TestRequires: smartmet-library-macgyver-devel >= 26.11.26
-#TestRequires: smartmet-library-timeseries
-#TestRequires: smartmet-library-timeseries-devel
-#TestRequires: smartmet-library-spine >= 26.11.16
+#TestRequires: smartmet-library-macgyver-devel >= 26.12.2
+#TestRequires: smartmet-library-timeseries >= 26.12.2
+#TestRequires: smartmet-library-timeseries-devel >= 26.12.2
+#TestRequires: smartmet-library-spine >= 26.12.2
 #TestRequires: smartmet-test-data >= 26.10.19
 
 Requires: libspatialite50
@@ -138,7 +138,7 @@ SmartMet engine for fetching observations from the climate database (cldb).
 Summary: SmartMet %{SPECNAME} development headers
 Group: SmartMet/Development
 Requires: %{SPECNAME} = %{version}-%{release}
-Requires: smartmet-library-spine-devel >= 26.10.25-2
+Requires: smartmet-library-spine-devel >= 26.12.2
 Obsoletes: smartmet-brainstorm-obsengine-devel < 16.11.1
 %description -n %{SPECNAME}-devel
 SmartMet %{SPECNAME} development headers.
@@ -172,6 +172,19 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Wed Dec  2 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.2-1.fmi
+- Fixed the station search in a bounding box across the 180th meridian
+- Stations requested with road weather station identifiers are returned
+- Later stations are no longer dropped when one station has no rows at the listed
+  timesteps
+- PropertyIsNull and PropertyIsNotNull filters are written as IS NULL and IS NOT NULL, and
+  the time values of property filters are quoted in PostgreSQL statements
+- Fixed the maximum of negative values in QueryResult::minMax
+- A cached weather_data_qc request no longer fails on a row outside the station validity
+  period
+- A request of the place parameter alone returns the place names
+- Settings print the WKT area to the given stream
+
 * Fri Nov 27 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.11.27-1.fmi
 - Add cancelation check in possibly long operations
 
