@@ -22,6 +22,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <utility>
 #include <vector>
@@ -627,10 +628,25 @@ Fmi::Cache::CacheStatistics DatabaseDriverProxy::getCacheStats() const
 
 MeasurandInfo DatabaseDriverProxy::getMeasurandInfo() const
 {
-  if (itsStationsDriver)
-    return itsStationsDriver->getMeasurandInfo();
+  if (!itsStationsDriver)
+    return {};
 
-  return {};
+  auto info = std::make_shared<const MeasurandInfo>(itsStationsDriver->getMeasurandInfo());
+  std::lock_guard<std::mutex> lock(itsMeasurandInfoMutex);
+  itsMeasurandInfo = info;
+  return *info;
+}
+
+// The measurand info read by the engine at init (EngineImpl::initMeasurandInfo), read now if the
+// engine has not done it yet. The engine never reads it again, so neither does this.
+std::shared_ptr<const MeasurandInfo> DatabaseDriverProxy::getInitialMeasurandInfo() const
+{
+  {
+    std::lock_guard<std::mutex> lock(itsMeasurandInfoMutex);
+    if (itsMeasurandInfo)
+      return itsMeasurandInfo;
+  }
+  return std::make_shared<const MeasurandInfo>(getMeasurandInfo());
 }
 
 Fmi::DateTime DatabaseDriverProxy::getLatestDataUpdateTime(const std::string &producer,
@@ -648,7 +664,7 @@ Fmi::DateTime DatabaseDriverProxy::getLatestDataUpdateTime(const std::string &pr
 
     auto *driver = resolveDatabaseDriver(settings);
 
-    return driver->getLatestDataUpdateTime(producer, from, getMeasurandInfo());
+    return driver->getLatestDataUpdateTime(producer, from, *getInitialMeasurandInfo());
   }
   catch (...)
   {

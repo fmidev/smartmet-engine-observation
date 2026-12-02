@@ -12,6 +12,8 @@
 #include <spine/Station.h>
 #include <timeseries/TimeSeries.h>
 #include <timeseries/TimeSeriesInclude.h>
+#include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 
@@ -97,6 +99,11 @@ class DatabaseDriverProxy : public DatabaseDriverInterface
                                                 const EngineParametersPtr &p,
                                                 Spine::ConfigBase &cfg);
   Fmi::AsyncTaskGroup init_tasks;
+
+  std::shared_ptr<const MeasurandInfo> getInitialMeasurandInfo() const;
+  // The latest result of getMeasurandInfo()
+  mutable std::mutex itsMeasurandInfoMutex;
+  mutable std::shared_ptr<const MeasurandInfo> itsMeasurandInfo;
 };
 
 }  // namespace Observation
