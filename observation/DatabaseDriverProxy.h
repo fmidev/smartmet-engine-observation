@@ -3,6 +3,7 @@
 #include "DatabaseDriverContainer.h"
 #include "DatabaseDriverInterface.h"
 #include "EngineParameters.h"
+#include "LatestDataUpdateTimeMemo.h"
 #include "MeasurandInfo.h"
 #include "Sensors.h"
 #include <macgyver/AsyncTaskGroup.h>
@@ -104,6 +105,8 @@ class DatabaseDriverProxy : public DatabaseDriverInterface
   // The latest result of getMeasurandInfo()
   mutable std::mutex itsMeasurandInfoMutex;
   mutable std::shared_ptr<const MeasurandInfo> itsMeasurandInfo;
+
+  mutable LatestDataUpdateTimeMemo itsLatestDataUpdateTimes;
 };
 
 }  // namespace Observation

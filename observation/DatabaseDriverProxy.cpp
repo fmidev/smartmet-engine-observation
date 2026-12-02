@@ -657,14 +657,20 @@ Fmi::DateTime DatabaseDriverProxy::getLatestDataUpdateTime(const std::string &pr
     if (from == Fmi::DateTime::NOT_A_DATE_TIME)
       return from;
 
-    Settings settings;
-    settings.starttime = from;
-    settings.endtime = Utils::utc_second_clock();
-    settings.stationtype = producer;
+    auto query = [&]()
+    {
+      Settings settings;
+      settings.starttime = from;
+      settings.endtime = Utils::utc_second_clock();
+      settings.stationtype = producer;
 
-    auto *driver = resolveDatabaseDriver(settings);
+      auto *driver = resolveDatabaseDriver(settings);
 
-    return driver->getLatestDataUpdateTime(producer, from, *getInitialMeasurandInfo());
+      return driver->getLatestDataUpdateTime(producer, from, *getInitialMeasurandInfo());
+    };
+
+    // Remembered for a few seconds, the WMS plugin asks this for the hash of every request
+    return itsLatestDataUpdateTimes.get(producer, from, query);
   }
   catch (...)
   {
