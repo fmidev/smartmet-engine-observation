@@ -4,7 +4,7 @@
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
 Version: 26.12.3
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: FMI
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -172,6 +172,11 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-2.fmi
+- Observation cache fixes: flash disk and memory caches, mobile and external data in the SpatiaLite cache, moving stations, corrected observations, NULL data sources, the cache start time
+- Parameter fixes: qc_ parameters, derived parameters with sensors, ITMF areas without stations, one time series per parameter of mobile data, RoadCloud activation values
+- Remember the latest data update time of a producer for five seconds
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-1.fmi
 - Repackaged due to the ABI change of the date library in macgyver
 
