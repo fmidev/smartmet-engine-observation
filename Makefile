@@ -91,6 +91,8 @@ install:
 	mkdir -p $(vardir)
 	if [[ ! -e $(vardir)/stations.txt ]]; then $(INSTALL_DATA) cnf/stations.txt $(vardir)/; fi
 	if [[ ! -e $(vardir)/stations.sqlite ]]; then $(INSTALL_DATA) cnf/stations.sqlite $(vardir)/; fi
+	@mkdir -p $(datadir)/smartmet/config-schema
+	$(INSTALL_DATA) cnf/config-schema.json $(datadir)/smartmet/config-schema/engines.observation.json
 
 # The tests link the engine, so make sure it is up to date before running them.
 # Parts of the engine API are inline in the headers, so a test built against new
