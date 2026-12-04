@@ -139,6 +139,13 @@ Summary: SmartMet %{SPECNAME} development headers
 Group: SmartMet/Development
 Requires: %{SPECNAME} = %{version}-%{release}
 Requires: smartmet-library-spine-devel >= 26.12.3
+Requires: smartmet-library-macgyver-devel
+Requires: smartmet-library-timeseries-devel
+Requires: %{smartmet_boost}-devel
+Requires: %{smartmet_fmt_devel}
+Requires: sqlite3pp-devel
+Requires: sqlite-devel
+Requires: libspatialite50-devel
 Obsoletes: smartmet-brainstorm-obsengine-devel < 16.11.1
 %description -n %{SPECNAME}-devel
 SmartMet %{SPECNAME} development headers.
