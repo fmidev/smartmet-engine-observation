@@ -4,7 +4,7 @@
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
 Version: 26.12.8
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: FMI
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -173,7 +173,7 @@ rm -rf $RPM_BUILD_ROOT
 %defattr(0664,root,root,0775)
 %config(noreplace) %{_var}/smartmet/observation/stations.txt
 %config(noreplace) %{_var}/smartmet/observation/stations.sqlite
-%dir %{_datadir}/smartmet/config-schema
+%dir %attr(0755,root,root) %{_datadir}/smartmet/config-schema
 %{_datadir}/smartmet/config-schema/engines.observation.json
 
 %files -n %{SPECNAME}-devel
@@ -181,9 +181,12 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
-* Tue Dec  8 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.12.8-1.fmi
+* Tue Dec  8 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.12.8-2.fmi
 - Repackage
 
+* Mon Dec 7 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.7-1.fmi
+- The shared directory /usr/share/smartmet/config-schema is always packaged with mode 0755: the packages disagreed on the mode and could not be installed together
+>>>>>>> b6bbf79c4ca0f181fa8415d1ec781ecdeffe119a
 * Fri Dec 04 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-1.fmi
 - Added a schema of the configuration settings, installed as /usr/share/smartmet/config-schema/engines.observation.json
 
