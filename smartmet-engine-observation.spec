@@ -2,6 +2,7 @@
 %define LIBNAME smartmet-%{DIRNAME}
 %define SPECNAME smartmet-engine-%{DIRNAME}
 Summary: SmartMet Observation Engine
+Name: %{SPECNAME}
 Version: 26.12.9
 Release: 1%{?dist}.fmi
 License: FMI
