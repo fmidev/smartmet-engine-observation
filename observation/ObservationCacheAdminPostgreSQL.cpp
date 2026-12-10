@@ -162,11 +162,9 @@ void ObservationCacheAdminPostgreSQL::loadStations(const std::string& serialized
   try
   {
     // We have no PostgreSQL connections, we cannot update
+    // The caller retries a failed load
     if (!itsConnectionsOK)
-    {
-      std::cerr << "loadStations(): No connection to PostgreSQL.\n";
-      return;
-    }
+      throw Fmi::Exception(BCP, "Cannot load stations, no connection to PostgreSQL");
 
     if (Spine::Reactor::isShuttingDown())
       return;
@@ -238,8 +236,8 @@ void ObservationCacheAdminPostgreSQL::loadStations(const std::string& serialized
   }
   catch (...)
   {
-    Fmi::Exception exception(BCP, "Operation failed!", nullptr);
-    std::cout << exception.getStackTrace();
+    // The caller logs the error and retries
+    throw Fmi::Exception::Trace(BCP, "Loading stations failed!");
   }
 }
 

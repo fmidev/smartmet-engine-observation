@@ -578,16 +578,31 @@ Fmi::DateTime PostgreSQLDatabaseDriverForFmiData::getLatestDataUpdateTime(
 
     getMeasurandAndProducerIds(producer, minfo, itsParameters.params, producer_ids, measurand_ids);
 
+    // The time must come from where the data of the window is read from. Callers use it as
+    // a fingerprint of the data: if rows have reached the database but not yet the cache, a
+    // time from the database would let them cache old data under a fingerprint which does
+    // not change when the cache catches up.
     auto cache = resolveCache(producer, itsParameters.params);
 
+    bool from_cache = false;
     if (cache)
+    {
+      Settings settings;
+      settings.stationtype = producer;
+      settings.starttime = from;
+      settings.endtime = Fmi::SecondClock::universal_time();
+      settings.useCommonQueryMethod =
+          itsParameters.params->stationtypeConfig.getUseCommonQueryMethod(producer);
+      from_cache = cache->dataAvailableInCache(settings);
+    }
+
+    if (from_cache)
     {
       auto cache_table = DatabaseDriverBase::resolveCacheTableName(
           producer, itsParameters.params->stationtypeConfig);
       ret = cache->getLatestDataUpdateTime(cache_table, from, producer_ids, measurand_ids);
     }
-
-    if (ret.is_not_a_date_time())
+    else
     {
       auto database_table = DatabaseDriverBase::resolveDatabaseTableName(
           producer, itsParameters.params->stationtypeConfig);

@@ -491,6 +491,14 @@ FlashCounts PostgreSQLCache::getFlashCount(const Fmi::DateTime &starttime,
   return itsConnectionPool->get()->getFlashCount(starttime, endtime, locations);
 }
 
+Fmi::DateTime PostgreSQLCache::getLatestDataUpdateTime(const std::string &tablename,
+                                                      const Fmi::DateTime &starttime,
+                                                      const std::string &producer_ids,
+                                                      const std::string & /* measurand_ids */) const
+{
+  return itsConnectionPool->get()->getLatestDataUpdateTime(tablename, starttime, producer_ids);
+}
+
 Fmi::DateTime PostgreSQLCache::getLatestFlashModifiedTime() const
 {
   return itsConnectionPool->get()->getLatestFlashModifiedTime();

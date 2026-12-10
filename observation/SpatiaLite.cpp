@@ -2209,6 +2209,13 @@ std::size_t SpatiaLite::fillDataCache(const std::string &tablename,
         ":producer_id, :measurand_no, :data_value, :data_quality, :data_source, :modified_last)",
         tablename);
 
+    // A value corrected to MISSING removes the earlier value, as in the memory cache
+    std::string deletetemplate = fmt::format(
+        "DELETE FROM {} WHERE fmisid=:fmisid AND data_time=:data_time AND "
+        "measurand_id=:measurand_id AND producer_id=:producer_id AND "
+        "measurand_no=:measurand_no AND sensor_no=:sensor_no",
+        tablename);
+
     // Loop over all observations, inserting only new items in groups to the cache
 
     std::vector<std::size_t> new_items;
@@ -2243,6 +2250,7 @@ std::size_t SpatiaLite::fillDataCache(const std::string &tablename,
         // Pre-filter: compute epoch times only for non-missing (data_value != 9999) items.
         // Preparing timestamps outside the lock minimizes lock time.
         std::vector<std::size_t> valid_items;
+        std::vector<std::size_t> missing_items;
         data_times.reserve(insert_size);
         modified_last_times.reserve(insert_size);
 
@@ -2255,6 +2263,8 @@ std::size_t SpatiaLite::fillDataCache(const std::string &tablename,
             data_times.emplace_back(to_epoch(obs.data_time));
             modified_last_times.emplace_back(to_epoch(obs.modified_last));
           }
+          else
+            missing_items.push_back(new_items[i]);
         }
 
         {
@@ -2267,6 +2277,23 @@ std::size_t SpatiaLite::fillDataCache(const std::string &tablename,
             bindDataItem(cmd, cacheData[valid_items[i]], data_times[i], modified_last_times[i]);
             execute(cmd);
             cmd.reset();  // Must reset; previous values cannot be replaced
+          }
+
+          if (!missing_items.empty())
+          {
+            sqlite3pp::command del(itsDB, deletetemplate.c_str());
+            for (auto pos : missing_items)
+            {
+              const auto &obs = cacheData[pos];
+              del.bind(":fmisid", obs.fmisid);
+              del.bind(":data_time", to_epoch(obs.data_time));
+              del.bind(":measurand_id", obs.measurand_id);
+              del.bind(":producer_id", obs.producer_id);
+              del.bind(":measurand_no", obs.measurand_no);
+              del.bind(":sensor_no", obs.sensor_no);
+              execute(del);
+              del.reset();
+            }
           }
           commit(xct);
         }

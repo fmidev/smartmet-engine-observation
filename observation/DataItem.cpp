@@ -46,7 +46,9 @@ std::string DataItem::get_data_source() const
 
 bool DataItem::operator==(const DataItem& other) const
 {
-  // modified_last, data_value and data_quality may change with obs updates
+  // The primary key of the observation in the databases. modified_last, data_value,
+  // data_quality and data_source may change with obs updates, and the memory cache uses this
+  // to replace the old version with the update.
 
   // clang-format off
   return (data_time == other.data_time &&
@@ -54,8 +56,7 @@ bool DataItem::operator==(const DataItem& other) const
           sensor_no == other.sensor_no &&
           measurand_id == other.measurand_id &&
           producer_id == other.producer_id &&
-          measurand_no == other.measurand_no &&
-          data_source == other.data_source);
+          measurand_no == other.measurand_no);
   // clang-format on
 }
 
@@ -71,12 +72,14 @@ bool DataItem::operator<(const DataItem& other) const
     return measurand_no < other.measurand_no;
   if (producer_id != other.producer_id)
     return producer_id < other.producer_id;
-  if (data_source != other.data_source)
-    return data_source < other.data_source;
   if (sensor_no != other.sensor_no)
     return sensor_no < other.sensor_no;
 
-  return modified_last > other.modified_last;  // YES, WE WANT LATER OBS TO BE FIRST!
+  // Versions of the same observation (operator==) are adjacent, the latest first, so that
+  // std::unique keeps the latest one
+  if (modified_last != other.modified_last)
+    return modified_last > other.modified_last;  // YES, WE WANT LATER OBS TO BE FIRST!
+  return data_source < other.data_source;
 }
 
 }  // namespace Observation

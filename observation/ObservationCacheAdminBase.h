@@ -119,7 +119,7 @@ class ObservationCacheAdminBase
   std::atomic<bool>& itsConnectionsOK;
   bool itsTimer{false};
   Fmi::TimeZones itsTimeZones;
-  bool itsStationsCurrentlyLoading{false};
+  std::atomic<bool> itsStationsCurrentlyLoading{false};
 
  private:
   void updateObservationFakeCache(const std::shared_ptr<ObservationCache>& cache) const;

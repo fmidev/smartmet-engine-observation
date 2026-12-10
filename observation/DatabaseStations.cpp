@@ -211,16 +211,20 @@ Spine::TaggedFMISIDList DatabaseStations::translateGeoIdsToFMISID(
   // The geoid -> location resolution goes through the Locus library and depends
   // neither on the observation time nor on the database driver, so the results are
   // cached engine wide and shared by all drivers.
+  // The key includes the hash of the geonames data, so a geonames reload is seen at once.
+  // Unresolved geoids are not cached: the geoid may be added to geonames later.
   auto& geoIdCache = itsObservationEngineParameters->geoIdCache;
+  const auto geonames_hash = (geoidSettings.geoids.empty() ? 0 : itsGeonames->hash_value());
 
   for (int geoid : geoidSettings.geoids)
   {
-    auto geoidKey = fmt::format("{}:{}", geoid, geoidSettings.language);
+    auto geoidKey = fmt::format("{}:{}:{}", geoid, geoidSettings.language, geonames_hash);
     auto places = geoIdCache.find(geoidKey);
     if (!places)
     {
       auto resolved = itsGeonames->idSearch(opts, geoid);
-      geoIdCache.insert(geoidKey, resolved);
+      if (!resolved.empty())
+        geoIdCache.insert(geoidKey, resolved);
       places = resolved;
     }
 

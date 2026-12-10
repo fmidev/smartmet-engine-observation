@@ -112,8 +112,11 @@ class FlashMemoryCache
   using Generations = std::vector<Generation>;
   mutable Fmi::AtomicSharedPtr<Generations> itsGenerations;
 
-  // Id of the latest generation, only fill() updates it
-  mutable std::uint64_t itsLatestGeneration = 0;
+  // Id of the latest generation, only fill() updates it. Starts from the process start time
+  // so that ids are not reused for different data after a restart, or by another backend.
+  mutable std::uint64_t itsLatestGeneration = initialGeneration();
+
+  static std::uint64_t initialGeneration();
 
 };  // class FlashMemoryCache
 

@@ -86,6 +86,10 @@ class PostgreSQLCache : public ObservationCache
                       const Fmi::TimeDuration &timetokeep_memory) const override;
   Fmi::DateTime getLatestWeatherDataQCTime() const override;
   Fmi::DateTime getLatestWeatherDataQCModifiedTime() const override;
+  Fmi::DateTime getLatestDataUpdateTime(const std::string &tablename,
+                                        const Fmi::DateTime &starttime,
+                                        const std::string &producer_ids,
+                                        const std::string &measurand_ids) const override;
   std::size_t fillWeatherDataQCCache(const DataItems &cacheData) const override;
   void cleanWeatherDataQCCache(const Fmi::TimeDuration &timetokeep,
                                const Fmi::TimeDuration &timetokeep_memory) const override;

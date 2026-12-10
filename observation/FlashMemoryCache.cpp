@@ -14,6 +14,7 @@
 #include <locale>
 #include <map>
 #include <memory>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <utility>
@@ -237,6 +238,23 @@ std::optional<SearchBox> parse_bounding_box(const std::map<std::string, double>&
 }
 }  // namespace
 
+// ----------------------------------------------------------------------
+/*!
+ * \brief The first generation id of the process
+ *
+ * Microseconds since the epoch at startup. Generation ids end up in the cache keys and
+ * ETags of the callers, which survive restarts (disk caches, browsers) and are shared by
+ * backends, so the ids must not restart from 1.
+ */
+// ----------------------------------------------------------------------
+
+std::uint64_t FlashMemoryCache::initialGeneration()
+{
+  const auto now = std::chrono::system_clock::now().time_since_epoch();
+  return static_cast<std::uint64_t>(
+      std::chrono::duration_cast<std::chrono::microseconds>(now).count());
+}
+
 // After the cache has been initialized, we store the time of the
 // latest deleted observations instead of the actual last
 // observation. For example, there may not be lightning for several days,
@@ -332,7 +350,10 @@ std::size_t FlashMemoryCache::fill(const FlashDataItems& flashCacheData) const
         itsHashValues.insert(hash);
 
       // Record the time range and the bounding box of the new strokes. The log is
-      // updated before the data so that the fingerprint never lags behind the data.
+      // published after the data: callers take the fingerprint before reading the data
+      // (it is part of their cache keys), so the data they read is never older than the
+      // fingerprint. The other order would let a reader cache old strokes under the new
+      // fingerprint.
 
       Generation generation;
       generation.id = ++itsLatestGeneration;
@@ -363,10 +384,10 @@ std::size_t FlashMemoryCache::fill(const FlashDataItems& flashCacheData) const
       if (old_generations)
         *new_generations = *old_generations;
       new_generations->push_back(generation);
-      itsGenerations.store(new_generations);
 
-      // Replace old contents
+      // Replace old contents, then publish the fingerprint
       itsFlashData.store(new_cache);
+      itsGenerations.store(new_generations);
     }
 
     // Indicate fill has been called once

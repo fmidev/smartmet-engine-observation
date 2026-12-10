@@ -212,7 +212,20 @@ void ObservationCacheAdminBase::init()
       {
         std::cout << Spine::log_time_str() << driverName()
                   << " Stations info missing, loading from database! \n";
-        itsBackgroundTasks->add("ini-stations", [this]() { loadStations(); });
+        itsBackgroundTasks->add("ini-stations",
+                                [this]()
+                                {
+                                  // The stations update loop retries a failed load
+                                  try
+                                  {
+                                    loadStations();
+                                  }
+                                  catch (...)
+                                  {
+                                    Fmi::Exception::Trace(BCP, "Loading stations failed")
+                                        .printError();
+                                  }
+                                });
       }
     }
 
@@ -351,58 +364,57 @@ void ObservationCacheAdminBase::startCacheUpdateThreads(const std::set<std::stri
       return;
     }
 
+    // Dont start update loops for fake caches
+    std::set<std::string> real_tables;
     for (const auto& tablename : tables)
-    {
-      // Dont start update loop for fake cache
-      if (getCache(tablename)->isFakeCache(tablename))
-        return;
-    }
+      if (!getCache(tablename)->isFakeCache(tablename))
+        real_tables.insert(tablename);
 
-    if (tables.find(OBSERVATION_DATA_TABLE) != tables.end() &&
+    if (real_tables.find(OBSERVATION_DATA_TABLE) != real_tables.end() &&
         itsParameters.finCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-obscache",
                               [this]() { updateObservationCacheLoop(); });
     }
 
-    if (tables.find(WEATHER_DATA_QC_TABLE) != tables.end() &&
+    if (real_tables.find(WEATHER_DATA_QC_TABLE) != real_tables.end() &&
         itsParameters.extCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-wdqc",
                               [this]() { updateWeatherDataQCCacheLoop(); });
     }
 
-    if (tables.find(FLASH_DATA_TABLE) != tables.end() && itsParameters.flashCacheUpdateInterval > 0)
+    if (real_tables.find(FLASH_DATA_TABLE) != real_tables.end() && itsParameters.flashCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-flash", [this]() { updateFlashCacheLoop(); });
     }
 
-    if (tables.find(NETATMO_DATA_TABLE) != tables.end() &&
+    if (real_tables.find(NETATMO_DATA_TABLE) != real_tables.end() &&
         itsParameters.netAtmoCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-netatmo", [this]() { updateNetAtmoCacheLoop(); });
     }
 
-    if (tables.find(ROADCLOUD_DATA_TABLE) != tables.end() &&
+    if (real_tables.find(ROADCLOUD_DATA_TABLE) != real_tables.end() &&
         itsParameters.roadCloudCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-roadcloud",
                               [this]() { updateRoadCloudCacheLoop(); });
     }
 
-    if (tables.find(FMI_IOT_DATA_TABLE) != tables.end() &&
+    if (real_tables.find(FMI_IOT_DATA_TABLE) != real_tables.end() &&
         itsParameters.fmiIoTCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-fmi_iot", [this]() { updateFmiIoTCacheLoop(); });
     }
 
-    if (tables.find(TAPSI_QC_DATA_TABLE) != tables.end() &&
+    if (real_tables.find(TAPSI_QC_DATA_TABLE) != real_tables.end() &&
         itsParameters.tapsiQcCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-tapsi_qc", [this]() { updateTapsiQcCacheLoop(); });
     }
 
-    if (tables.find(MAGNETOMETER_DATA_TABLE) != tables.end() &&
+    if (real_tables.find(MAGNETOMETER_DATA_TABLE) != real_tables.end() &&
         itsParameters.magnetometerCacheUpdateInterval > 0)
     {
       itsBackgroundTasks->add("upd-magnetom",
@@ -570,6 +582,12 @@ void ObservationCacheAdminBase::updateFlashCache() const
 
     std::map<std::string, Fmi::DateTime> last_times = getLatestFlashTime(flashCache);
 
+    // Extra safety margin for rows committed late with an older modification time, as for
+    // the other observations. Already cached strokes are recognized and skipped.
+    auto& last_modified = last_times.at("last_modified_time");
+    if (!last_modified.is_not_a_date_time())
+      last_modified -= Fmi::Seconds(itsParameters.updateExtraInterval);
+
     {
       auto begin = std::chrono::high_resolution_clock::now();
 
@@ -710,7 +728,11 @@ void ObservationCacheAdminBase::updateObservationCache() const
         std::string fmisid;       // all by default
         std::string measurandId;  // all by default
 
-        auto t1 = last_time_pair.first;  // latest data_time in cache
+        // The whole cache window is read: the rows modified while the cache was not
+        // updated may have any data_time in it (late reports, corrections), not only
+        // data_times after the latest one in the cache. Afterwards the modification time
+        // high-water mark would skip them for good.
+        auto t1 = now - Fmi::Hours(itsParameters.finCacheDuration);
 
         while (t1 < now)
         {
@@ -856,6 +878,11 @@ void ObservationCacheAdminBase::updateWeatherDataQCCache() const
     std::pair<Fmi::DateTime, Fmi::DateTime> last_time_pair =
         getLatestWeatherDataQCTime(weatherDataQCCache);
 
+    // Extra safety margin for rows committed late with an older modification time, as for
+    // the FIN observations. Already cached rows are recognized and skipped.
+    if (!last_time_pair.second.is_not_a_date_time())
+      last_time_pair.second -= Fmi::Seconds(itsParameters.updateExtraInterval);
+
     {
       auto begin = std::chrono::high_resolution_clock::now();
 
@@ -877,7 +904,11 @@ void ObservationCacheAdminBase::updateWeatherDataQCCache() const
         std::string fmisid;       // all by default
         std::string measurandId;  // all by default
 
-        auto t1 = last_time_pair.first;  // latest data_time in cache
+        // The whole cache window is read: the rows modified while the cache was not
+        // updated may have any data_time in it (late reports, corrections), not only
+        // data_times after the latest one in the cache. Afterwards the modification time
+        // high-water mark would skip them for good.
+        auto t1 = now - Fmi::Hours(itsParameters.extCacheDuration);
 
         while (t1 < now)
         {
@@ -1723,6 +1754,12 @@ void ObservationCacheAdminBase::updateStationsCacheLoop()
     while (!Spine::Reactor::isShuttingDown())
     {
       Fmi::AsyncTask::interruption_point();
+      // Without an update interval the stations are loaded only once, but a failed load
+      // (database or geonames not available) is retried, otherwise the stations would stay
+      // stale or empty until a restart.
+      const std::size_t retry_interval = 60;
+      std::size_t wait_duration = itsParameters.stationsCacheUpdateInterval;
+
       try
       {
         loadStations();
@@ -1731,17 +1768,14 @@ void ObservationCacheAdminBase::updateStationsCacheLoop()
         if (itsParameters.stationsCacheUpdateInterval == 0)
           return;
       }
-      catch (std::exception& err)
-      {
-        logMessage(std::string(": loadStations(): ") + err.what(), itsParameters.quiet);
-      }
       catch (...)
       {
-        logMessage(": loadStations(): unknown error", itsParameters.quiet);
+        Fmi::Exception::Trace(BCP, "Loading stations failed").printError();
+        if (wait_duration == 0)
+          wait_duration = retry_interval;
       }
 
       // Use absolute time to wait, not duration since there may be spurious wakeups.
-      std::size_t wait_duration = itsParameters.stationsCacheUpdateInterval;
       boost::this_thread::sleep_until(boost::chrono::system_clock::now() +
                                       boost::chrono::seconds(wait_duration));
     }
@@ -1831,7 +1865,14 @@ void ObservationCacheAdminBase::reloadStations()
         [this]()
         {
           Fmi::set_thread_name("upd-stations");
-          loadStations();
+          try
+          {
+            loadStations();
+          }
+          catch (...)
+          {
+            Fmi::Exception::Trace(BCP, "Reloading stations failed").printError();
+          }
         });
     stationsReloadThread.join();
   }
@@ -1841,7 +1882,7 @@ void ObservationCacheAdminBase::loadStations()
 {
   try
   {
-    if (itsStationsCurrentlyLoading)
+    if (itsStationsCurrentlyLoading.exchange(true))
     {
       std::cout << Spine::log_time_str() << ANSI_FG_GREEN
                 << " Stations are being loaded currently! Reload request ignored!"
@@ -1849,9 +1890,14 @@ void ObservationCacheAdminBase::loadStations()
       return;
     }
 
-    itsStationsCurrentlyLoading = true;
+    // Reset the flag also when loading fails, or no reload would ever be accepted again
+    struct Reset
+    {
+      std::atomic<bool>& flag;
+      ~Reset() { flag = false; }
+    } reset{itsStationsCurrentlyLoading};
+
     loadStations(itsParameters.params->serializedStationsFile);
-    itsStationsCurrentlyLoading = false;
   }
   catch (...)
   {
@@ -1947,7 +1993,10 @@ void ObservationCacheAdminBase::addInfoToStation(Spine::Station& station,
     }
     catch (...)
     {
-      return;
+      // Do not store the station without its geonames information (geoid, timezone etc.)
+      // into the stations file, the whole load fails and is retried instead.
+      throw Fmi::Exception::Trace(BCP, "Geonames search failed for station")
+          .addParameter("fmisid", Fmi::to_string(station.fmisid));
     }
 
     for (const auto& place : places)

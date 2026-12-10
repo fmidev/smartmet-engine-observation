@@ -618,6 +618,39 @@ Fmi::DateTime PostgreSQLCacheDB::getLatestWeatherDataQCModifiedTime()
   return getTime("SELECT MAX(modified_last) FROM weather_data_qc");
 }
 
+Fmi::DateTime PostgreSQLCacheDB::getLatestDataUpdateTime(const std::string &tablename,
+                                                         const Fmi::DateTime &starttime,
+                                                         const std::string &producer_ids)
+{
+  try
+  {
+    std::string table;
+    if (tablename == OBSERVATION_DATA_TABLE)
+      table = "observation_data";
+    else if (tablename == WEATHER_DATA_QC_TABLE)
+      table = "weather_data_qc";
+    else if (tablename == FLASH_DATA_TABLE)
+      table = "flash_data";
+    else
+      return Fmi::DateTime::NOT_A_DATE_TIME;
+
+    std::string sql = "SELECT MAX(modified_last) FROM " + table +
+                      " WHERE modified_last IS NOT NULL AND modified_last >= '" +
+                      Fmi::to_iso_extended_string(starttime) + "'";
+    if (table == "observation_data" && !producer_ids.empty())
+      sql += " AND producer_id IN (" + producer_ids + ")";
+
+    auto ret = getTime(sql);
+    if (ret.is_special())
+      return Fmi::DateTime::NOT_A_DATE_TIME;
+    return ret;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Latest data update time query failed!");
+  }
+}
+
 Fmi::DateTime PostgreSQLCacheDB::getOldestWeatherDataQCTime()
 {
   return getTime("SELECT MIN(obstime) FROM weather_data_qc");
@@ -1242,11 +1275,11 @@ std::size_t PostgreSQLCacheDB::fillWeatherDataQCCache(const DataItems &cacheData
                     new_items,
                     itsMaxInsertSize,
                     "INSERT INTO weather_data_qc "
-                    "(fmisid, obstime, parameter, sensor_no, value, flag) VALUES ",
+                    "(fmisid, obstime, parameter, sensor_no, value, flag, modified_last) VALUES ",
                     " ON CONFLICT(fmisid, obstime, parameter, sensor_no) DO "
                     "UPDATE SET "
-                    "(value, flag) = "
-                    "(EXCLUDED.value, EXCLUDED.flag)",
+                    "(value, flag, modified_last) = "
+                    "(EXCLUDED.value, EXCLUDED.flag, EXCLUDED.modified_last)",
                     [](const auto &item)
                     {
                       // obstime, fmisid, parameter, sensor_no
@@ -1267,7 +1300,13 @@ std::size_t PostgreSQLCacheDB::fillWeatherDataQCCache(const DataItems &cacheData
                         values += Fmi::to_string(*item.data_value) + ",";
                       else
                         values += "NULL,";
-                      values += Fmi::to_string(item.data_quality) + ")";
+                      values += Fmi::to_string(item.data_quality) + ",";
+                      // Without the modification time the next update could not continue
+                      // from the latest modification in the cache
+                      if (item.modified_last.is_special())
+                        values += "NULL)";
+                      else
+                        values += "'" + Fmi::to_iso_string(item.modified_last) + "')";
                       return values;
                     });
       }

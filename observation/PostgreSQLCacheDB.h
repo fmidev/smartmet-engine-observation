@@ -116,6 +116,14 @@ class PostgreSQLCacheDB : public CommonPostgreSQLFunctions
   Fmi::DateTime getLatestWeatherDataQCModifiedTime();
 
   /**
+   * @brief Latest modification time of the cached rows of a table modified since starttime
+   * @return not_a_date_time if there are none
+   */
+  Fmi::DateTime getLatestDataUpdateTime(const std::string &tablename,
+                                        const Fmi::DateTime &starttime,
+                                        const std::string &producer_ids);
+
+  /**
    * @brief Get the time of the oldest observation in observation_data table
    * @return Fmi::DateTime The time of the oldest observation
    */
