@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-engine-%{DIRNAME}
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
-Version: 26.12.9
+Version: 26.12.10
 Release: 1%{?dist}.fmi
 License: FMI
 Group: SmartMet/Engines
@@ -181,6 +181,16 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-1.fmi
+- Flash data is published before its generation id, and generation ids start from the process start time, so WMS cannot cache old strokes under a new id
+- The latest data update time is taken from the cache when the cache serves the time window (the PostgreSQL cache answers it itself)
+- PostgreSQL cache stores modified_last of weather_data_qc rows; EXT and flash updates use the updateExtraInterval safety margin
+- Large catch-up updates read the whole cache window so that rows modified during the gap are not skipped
+- Failed station loads are retried and no longer block later reloads; stations whose geonames search failed are not serialized
+- Unresolved geoids are not cached, and the geoid cache follows geonames reloads
+- SpatiaLite cache removes values corrected to MISSING; memory cache replaces rows whose data_source changed
+- Fake caches no longer stop the update loops of the other tables
+
 * Wed Dec 9 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.9-1.fmi
 - Split BUOY into WAVEBUOY and SSTBUOY
 
