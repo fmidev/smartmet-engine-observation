@@ -4,7 +4,7 @@
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
 Version: 26.12.10
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: FMI
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -181,6 +181,10 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-2.fmi
+- Moving station cache updates no longer window the whole moving_locations_v1 view (2.5 s to 25 ms per update)
+- Observation queries use a plain station IN list for any number of stations; the observations_v2 join for 10+ stations was slower and failed in the PostgreSQL cache database
+
 * Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-1.fmi
 - Flash data is published before its generation id, and generation ids start from the process start time, so WMS cannot cache old strokes under a new id
 - The latest data update time is taken from the cache when the cache serves the time window (the PostgreSQL cache answers it itself)

@@ -603,17 +603,10 @@ LocationDataItems CommonPostgreSQLFunctions::readObservationDataFromDB(
         ") AS obstime, data.measurand_id, data_value, data_quality, data_source FROM " + tableName +
         " data ";
 
-    // Using JOIN on large station lists may be faster than just using an IN clause.
-    // PostgreSQL converts the IN clause into a "if x=A or x=B or x=C ..." clause, so
-    // wrapping even a single value into IN() does not slow things up.
-
-    if (station_ids.size() < 10)
-      sqlStmt += "WHERE " + idColumn + " IN (" + stationsql + ")";
-    else
-      sqlStmt +=
-          "JOIN observations_v2 o ON (o.observation_id = data.observation_id ) "
-          "WHERE o." +
-          idColumn + " IN (" + stationsql + ")";
+    // A plain IN list for any number of stations. Joining observations_v2 for long lists was
+    // up to 7 times slower in cldb (60 stations), never faster (2368 stations), and the cache
+    // database has neither the table nor an observation_id column.
+    sqlStmt += "WHERE " + idColumn + " IN (" + stationsql + ")";
 
     sqlStmt += " AND data.data_time >= '" + starttime + "' AND data.data_time <= '" + endtime +
                "' AND data.measurand_id IN (" + measurand_ids + ") ";

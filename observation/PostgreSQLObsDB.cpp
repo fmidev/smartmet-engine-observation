@@ -361,11 +361,35 @@ void PostgreSQLObsDB::readMovingStationsCacheDataFromPostgreSQL(
 {
   try
   {
-    std::string sqlStmt =
-        "SELECT station_id, EXTRACT(EPOCH FROM date_trunc('seconds', sdate)), EXTRACT(EPOCH FROM "
-        "date_trunc('seconds', edate)), lon, lat, elev "
-        "FROM moving_locations_v1 data WHERE edate >= '" +
-        Fmi::to_iso_extended_string(startTime) + "'";
+    // Same rows as "FROM moving_locations_v1 WHERE edate >= start", but the view computes edate
+    // with a window over the whole table (~2.9M rows, 2.5 s) before the filter. A location
+    // older than the latest one at or before start ends before start, so per station the
+    // window only needs the rows from that one on: 25 ms for one hour. The latest locations
+    // are found with a skip scan over the (target_id, sdate) primary key.
+    const std::string start = Fmi::to_iso_extended_string(startTime);
+    // clang-format off
+    std::string sqlStmt = fmt::format(R"SQL(WITH RECURSIVE ids AS (
+  SELECT min(target_id) AS id FROM moving_location_v1
+  UNION ALL
+  SELECT (SELECT min(target_id) FROM moving_location_v1 WHERE target_id > ids.id)
+  FROM ids WHERE ids.id IS NOT NULL),
+first_rows AS (
+  SELECT id, (SELECT max(sdate) FROM moving_location_v1
+              WHERE target_id = ids.id AND sdate <= '{0}') AS sdate
+  FROM ids WHERE id IS NOT NULL)
+SELECT station_id, EXTRACT(EPOCH FROM date_trunc('seconds', sdate)),
+       EXTRACT(EPOCH FROM date_trunc('seconds', edate)), lon, lat, elev
+FROM (
+  SELECT m.target_id AS station_id, m.sdate,
+         COALESCE(lead(m.sdate) OVER (PARTITION BY m.target_id ORDER BY m.sdate)
+                  - interval '1 second', '9999-12-31'::timestamp) AS edate,
+         m.lon, m.lat, m.elev
+  FROM moving_location_v1 m
+  JOIN first_rows f ON m.target_id = f.id AND m.sdate >= COALESCE(f.sdate, '-infinity'::timestamp)
+) data
+WHERE edate >= '{0}')SQL",
+                                      start);
+    // clang-format on
 
     if (itsDebug)
       std::cout << "PostgreSQL: " << sqlStmt << '\n';
