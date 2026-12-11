@@ -29,7 +29,6 @@ namespace Observation
 class PostgreSQLDatabaseDriverForMobileData : public PostgreSQLDatabaseDriver
 {
  public:
-  ~PostgreSQLDatabaseDriverForMobileData() override = default;
 
   PostgreSQLDatabaseDriverForMobileData(const std::string &name,
                                         const EngineParametersPtr &p,

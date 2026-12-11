@@ -31,7 +31,6 @@ namespace Observation
 class SpatiaLiteDatabaseDriver : public DatabaseDriverBase
 {
  public:
-  ~SpatiaLiteDatabaseDriver() override = default;
 
   SpatiaLiteDatabaseDriver(const std::string &name,
                            const EngineParametersPtr &p,

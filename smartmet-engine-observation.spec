@@ -3,8 +3,8 @@
 %define SPECNAME smartmet-engine-%{DIRNAME}
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
-Version: 26.12.10
-Release: 2%{?dist}.fmi
+Version: 26.12.11
+Release: 1%{?dist}.fmi
 License: FMI
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -35,7 +35,7 @@ BuildRequires: make
 BuildRequires: rpm-build
 BuildRequires: smartmet-engine-geonames-devel >= 26.12.3-2
 BuildRequires: smartmet-library-locus-devel >= 26.12.3
-BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.11
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
 BuildRequires: smartmet-library-timeseries-devel >= 26.12.3
 BuildRequires: sqlite3pp-devel >= 1.0.9
@@ -52,7 +52,7 @@ Requires: gdal312-libs
 Requires: libatomic
 Requires: smartmet-engine-geonames >= 26.12.3-2
 Requires: smartmet-library-locus >= 26.12.3
-Requires: smartmet-library-macgyver >= 26.12.3
+Requires: smartmet-library-macgyver >= 26.12.11
 Requires: smartmet-library-spine >= 26.12.3
 Requires: smartmet-library-timeseries >= 26.12.3
 Requires: smartmet-server >= 26.12.3
@@ -181,11 +181,12 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
-* Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-2.fmi
+* Fri Dec 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.11-1.fmi
 - Moving station cache updates no longer window the whole moving_locations_v1 view (2.5 s to 25 ms per update)
 - Observation queries use a plain station IN list for any number of stations; the observations_v2 join for 10+ stations was slower and failed in the PostgreSQL cache database
 - Faster latest update time query for weather_data_qc
 - Faster latest update time query for observation_data_r1
+- Removed redundant destructor declarations
 
 * Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-1.fmi
 - Flash data is published before its generation id, and generation ids start from the process start time, so WMS cannot cache old strokes under a new id

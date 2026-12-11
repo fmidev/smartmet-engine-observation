@@ -21,7 +21,6 @@ class DisabledEngine : public Engine
 {
  public:
   DisabledEngine();
-  ~DisabledEngine() override = default;
 
   TS::TimeSeriesVectorPtr values(Settings &settings) override;
   TS::TimeSeriesVectorPtr values(Settings &settings,

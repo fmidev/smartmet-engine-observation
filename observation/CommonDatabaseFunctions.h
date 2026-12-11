@@ -45,8 +45,6 @@ class CommonDatabaseFunctions : public DBQueryUtils
   {
   }
 
-  ~CommonDatabaseFunctions() override = default;
-
   CommonDatabaseFunctions() = delete;
   CommonDatabaseFunctions(const CommonDatabaseFunctions &other) = delete;
   CommonDatabaseFunctions(CommonDatabaseFunctions &&other) = delete;

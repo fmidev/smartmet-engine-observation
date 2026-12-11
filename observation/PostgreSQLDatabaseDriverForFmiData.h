@@ -26,7 +26,6 @@ namespace Observation
 class PostgreSQLDatabaseDriverForFmiData : public PostgreSQLDatabaseDriver
 {
  public:
-  ~PostgreSQLDatabaseDriverForFmiData() override = default;
 
   PostgreSQLDatabaseDriverForFmiData(const std::string &name,
                                      const EngineParametersPtr &p,

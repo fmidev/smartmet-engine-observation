@@ -60,7 +60,6 @@ class Engine : public SmartMet::Spine::SmartMetEngine
   Engine();
 
  public:
-  ~Engine() override = default;
 
   static Engine *create(const std::string &config_name);
 

@@ -42,7 +42,6 @@ namespace Observation
 class EngineImpl : public Engine
 {
  public:
-  ~EngineImpl() override = default;
   EngineImpl() = delete;
   explicit EngineImpl(std::string configfile);
 
