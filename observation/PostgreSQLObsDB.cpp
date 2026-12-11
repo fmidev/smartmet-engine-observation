@@ -1494,11 +1494,14 @@ Fmi::DateTime PostgreSQLObsDB::getLatestDataUpdateTime(const std::string& tablen
     }
     else if (tablename == WEATHER_DATA_QC_TABLE)
     {
+      // MAX() over the view joins every row modified in the window (3.9 s for one day), the
+      // newest row first through the modified_last indexes stops at the first match (8 ms).
+      // IS NOT NULL is needed since NULLs sort first in descending order.
       sqlStmt =
-          "select EXTRACT(EPOCH FROM MAX(date_trunc('seconds', modified_last))) from "
+          "select EXTRACT(EPOCH FROM date_trunc('seconds', modified_last)) from "
           "weather_data_qc where modified_last IS NOT NULL AND modified_last >='" +
           Fmi::to_iso_extended_string(starttime) + "' AND modified_last <='" +
-          Fmi::to_iso_extended_string(endtime) + "'";
+          Fmi::to_iso_extended_string(endtime) + "' ORDER BY modified_last DESC LIMIT 1";
     }
     else if (tablename == FLASH_DATA_TABLE)
       sqlStmt =
