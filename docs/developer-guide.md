@@ -181,7 +181,10 @@ interval of 0 disables the updates of that kind. These are driver settings in
 `database_info.common_info.<driver>`. An update:
 
 1. asks the cache for its latest data time and modification time, and subtracts
-   `updateExtraInterval` to catch rows that arrived late;
+   `updateExtraInterval` to catch rows that arrived late. Once every
+   `updateReconciliationInterval` minutes (`updateModifiedSince()`) it starts instead from the
+   beginning of the last interval, since rows are stamped with the start time of their
+   transaction but become visible only at commit;
 2. reads the newer rows from the database, in chunks of `finCacheUpdateSize` hours when the
    gap is large (after a restart);
 3. inserts them (`fillDataCache()`, `fillMovingLocationsCache()`);

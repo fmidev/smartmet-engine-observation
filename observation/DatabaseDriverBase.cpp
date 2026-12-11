@@ -136,6 +136,10 @@ void DatabaseDriverBase::readConfig(Spine::ConfigBase& cfg, DatabaseDriverParame
     parameters.updateExtraInterval =
         driverInfo.getIntParameterValue("updateExtraInterval", parameters.updateExtraInterval);
 
+    // Minutes between updates which also reread the rows modified during the last interval
+    parameters.updateReconciliationInterval = driverInfo.getIntParameterValue(
+        "updateReconciliationInterval", parameters.updateReconciliationInterval);
+
     if (!parameters.disableAllCacheUpdates)
     {
       parameters.magnetometerCacheDuration = driverInfo.getIntParameterValue(

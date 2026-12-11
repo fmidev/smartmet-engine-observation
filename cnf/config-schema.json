@@ -137,6 +137,12 @@
       "min": 0,
       "unit": "seconds"
     },
+    "minutes": {
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "unit": "minutes"
+    },
     "hours": {
       "type": "int",
       "default": 0,
@@ -379,6 +385,11 @@
           "default": 10,
           "doc": "Updates start this much before the newest modification time."
         },
+        "updateReconciliationInterval": {
+          "$ref": "minutes",
+          "default": 60,
+          "doc": "Once per interval an update also rereads the rows modified during the last interval, to catch transactions committed later than updateExtraInterval allows; 0 = disabled."
+        },
         "finCacheDuration": {
           "$ref": "hours"
         },
@@ -461,6 +472,10 @@
         "updateExtraInterval": {
           "$ref": "seconds",
           "default": 10
+        },
+        "updateReconciliationInterval": {
+          "$ref": "minutes",
+          "default": 60
         },
         "finCacheDuration": {
           "$ref": "hours"
@@ -828,6 +843,10 @@
         },
         "updateExtraInterval": {
           "$ref": "seconds"
+        },
+        "updateReconciliationInterval": {
+          "$ref": "minutes",
+          "default": 60
         },
         "finCacheDuration": {
           "$ref": "hours"

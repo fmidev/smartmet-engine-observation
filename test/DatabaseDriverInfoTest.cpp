@@ -99,6 +99,8 @@ TEST_CASE("SpatiaLite driver reads its cache durations and update intervals")
   CHECK(driver.getIntParameterValue("flashCacheUpdateInterval", 0) == 30);
   CHECK(driver.getIntParameterValue("finCacheUpdateInterval", 0) == 60);
   CHECK(driver.getIntParameterValue("updateExtraInterval", 0) == 75);
+  // Not given, the reconciliation interval defaults to an hour
+  CHECK(driver.getIntParameterValue("updateReconciliationInterval", 0) == 60);
 
   // Settings which are not given default to zero, as for the other drivers
   CHECK(driver.getIntParameterValue("extMemoryCacheDuration", -1) == 0);

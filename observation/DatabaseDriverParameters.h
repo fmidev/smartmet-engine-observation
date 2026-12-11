@@ -41,6 +41,9 @@ struct DatabaseDriverParameters
   std::size_t magnetometerCacheUpdateInterval = 0;
   std::size_t stationsCacheUpdateInterval = 0;
   int updateExtraInterval = 10;  // update 10 seconds before max(modified_last) for safety
+  // Minutes between reconciliation updates, which reread the rows modified during the last
+  // interval to pick up transactions committed later than updateExtraInterval allows. 0 disables.
+  int updateReconciliationInterval = 60;
   int finCacheDuration = 0;
   int finMemoryCacheDuration = 0;
   int extCacheDuration = 0;

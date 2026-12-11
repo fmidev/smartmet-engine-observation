@@ -563,6 +563,67 @@ void ObservationCacheAdminBase::emulateFlashCacheUpdate(
             << " ms\n";
 }
 
+// The modification time from which a cache update reads: the latest modification time in the
+// cache minus the updateExtraInterval safety margin. The writers stamp the rows with the start
+// time of their transaction, but the rows become visible only when the transaction commits, so
+// rows of a transaction committed later than the margin allows would be skipped for good. Once
+// every updateReconciliationInterval minutes the update therefore also rereads the rows
+// modified during the last interval. Already cached rows are recognized and skipped. A
+// reconciliation sets reconciliation_time, to be passed to reconciliationDone() once the update
+// has succeeded.
+
+Fmi::DateTime ObservationCacheAdminBase::updateModifiedSince(
+    const std::string& tablename,
+    Fmi::DateTime last_modified,
+    Fmi::DateTime& reconciliation_time) const
+{
+  try
+  {
+    reconciliation_time = Fmi::DateTime();
+
+    if (last_modified.is_not_a_date_time())
+      return last_modified;  // empty cache, the caller reads the whole cache window
+
+    last_modified -= Fmi::Seconds(itsParameters.updateExtraInterval);
+
+    const int interval = itsParameters.updateReconciliationInterval;
+    if (interval <= 0)
+      return last_modified;
+
+    const auto now = Fmi::SecondClock::universal_time();
+    {
+      std::lock_guard<std::mutex> lock(itsReconciliationMutex);
+      auto pos = itsReconciliationTimes.find(tablename);
+      if (pos != itsReconciliationTimes.end() && now - pos->second < Fmi::Minutes(interval))
+        return last_modified;
+    }
+
+    reconciliation_time = now;
+    const auto start =
+        now - Fmi::Minutes(interval) - Fmi::Seconds(itsParameters.updateExtraInterval);
+
+    if (itsTimer)
+      std::cout << Spine::log_time_str() << driverName() << " reconciliation update of "
+                << tablename << " from modification time " << std::min(start, last_modified)
+                << '\n';
+
+    return std::min(start, last_modified);
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Operation failed!");
+  }
+}
+
+void ObservationCacheAdminBase::reconciliationDone(const std::string& tablename,
+                                                   const Fmi::DateTime& reconciliation_time) const
+{
+  if (reconciliation_time.is_not_a_date_time())
+    return;
+  std::lock_guard<std::mutex> lock(itsReconciliationMutex);
+  itsReconciliationTimes[tablename] = reconciliation_time;
+}
+
 void ObservationCacheAdminBase::updateFlashCache() const
 {
   try
@@ -582,11 +643,10 @@ void ObservationCacheAdminBase::updateFlashCache() const
 
     std::map<std::string, Fmi::DateTime> last_times = getLatestFlashTime(flashCache);
 
-    // Extra safety margin for rows committed late with an older modification time, as for
-    // the other observations. Already cached strokes are recognized and skipped.
+    // Safety margin and periodic reconciliation for rows committed late
+    Fmi::DateTime reconciliation_time;
     auto& last_modified = last_times.at("last_modified_time");
-    if (!last_modified.is_not_a_date_time())
-      last_modified -= Fmi::Seconds(itsParameters.updateExtraInterval);
+    last_modified = updateModifiedSince(FLASH_DATA_TABLE, last_modified, reconciliation_time);
 
     {
       auto begin = std::chrono::high_resolution_clock::now();
@@ -616,6 +676,7 @@ void ObservationCacheAdminBase::updateFlashCache() const
     {
       auto begin = std::chrono::high_resolution_clock::now();
       auto count = flashCache->fillFlashDataCache(flashCacheData);
+      reconciliationDone(FLASH_DATA_TABLE, reconciliation_time);
       auto end = std::chrono::high_resolution_clock::now();
 
       if (itsTimer)
@@ -700,9 +761,11 @@ void ObservationCacheAdminBase::updateObservationCache() const
     // pair of data_time, modified_last
     auto last_time_pair = getLatestObservationTime(observationCache);
 
-    // Extra safety margin since the view contains 3 tables with different max(modified_last) values
-    if (!last_time_pair.second.is_not_a_date_time())
-      last_time_pair.second -= Fmi::Seconds(itsParameters.updateExtraInterval);
+    // Safety margin and periodic reconciliation for rows committed late. The view also joins
+    // tables written by different transactions.
+    Fmi::DateTime reconciliation_time;
+    last_time_pair.second =
+        updateModifiedSince(OBSERVATION_DATA_TABLE, last_time_pair.second, reconciliation_time);
 
     // Making sure that we do not request more data than we actually store into
     // the cache.
@@ -768,6 +831,7 @@ void ObservationCacheAdminBase::updateObservationCache() const
       auto count_moving_locations =
           observationCache->fillMovingLocationsCache(cacheDataMovingLocations);
       auto count = observationCache->fillDataCache(cacheData);
+      reconciliationDone(OBSERVATION_DATA_TABLE, reconciliation_time);
       auto end = std::chrono::high_resolution_clock::now();
 
       if (itsTimer)
@@ -878,10 +942,10 @@ void ObservationCacheAdminBase::updateWeatherDataQCCache() const
     std::pair<Fmi::DateTime, Fmi::DateTime> last_time_pair =
         getLatestWeatherDataQCTime(weatherDataQCCache);
 
-    // Extra safety margin for rows committed late with an older modification time, as for
-    // the FIN observations. Already cached rows are recognized and skipped.
-    if (!last_time_pair.second.is_not_a_date_time())
-      last_time_pair.second -= Fmi::Seconds(itsParameters.updateExtraInterval);
+    // Safety margin and periodic reconciliation for rows committed late
+    Fmi::DateTime reconciliation_time;
+    last_time_pair.second =
+        updateModifiedSince(WEATHER_DATA_QC_TABLE, last_time_pair.second, reconciliation_time);
 
     {
       auto begin = std::chrono::high_resolution_clock::now();
@@ -939,6 +1003,7 @@ void ObservationCacheAdminBase::updateWeatherDataQCCache() const
     {
       auto begin = std::chrono::high_resolution_clock::now();
       auto count = weatherDataQCCache->fillWeatherDataQCCache(cacheData);
+      reconciliationDone(WEATHER_DATA_QC_TABLE, reconciliation_time);
       auto end = std::chrono::high_resolution_clock::now();
 
       if (itsTimer)
@@ -1431,9 +1496,10 @@ void ObservationCacheAdminBase::updateMagnetometerCache() const
 
     auto last_time_pair = std::pair<Fmi::DateTime, Fmi::DateTime>(last_time, last_modified_time);
 
-    // Extra safety margin since the view contains 3 tables with different max(modified_last) values
-    if (!last_time_pair.second.is_not_a_date_time())
-      last_time_pair.second -= Fmi::Seconds(itsParameters.updateExtraInterval);
+    // Safety margin and periodic reconciliation for rows committed late
+    Fmi::DateTime reconciliation_time;
+    last_time_pair.second =
+        updateModifiedSince(MAGNETOMETER_DATA_TABLE, last_time_pair.second, reconciliation_time);
 
     // Making sure that we do not request more data than we actually store into
     // the cache.
@@ -1459,6 +1525,7 @@ void ObservationCacheAdminBase::updateMagnetometerCache() const
     {
       auto begin = std::chrono::high_resolution_clock::now();
       auto count = magnetometerCache->fillMagnetometerCache(cacheData);
+      reconciliationDone(MAGNETOMETER_DATA_TABLE, reconciliation_time);
       auto end = std::chrono::high_resolution_clock::now();
 
       if (itsTimer)

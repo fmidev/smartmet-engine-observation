@@ -145,6 +145,8 @@ void readPostgreSQLCommonInfo(Spine::ConfigBase& cfg,
         cfg.get_optional_config_param<std::size_t>(common_key + ".flashCacheUpdateInterval", 0));
     params["updateExtraInterval"] = Fmi::to_string(
         cfg.get_optional_config_param<std::size_t>(common_key + ".updateExtraInterval", 10));
+    params["updateReconciliationInterval"] = Fmi::to_string(cfg.get_optional_config_param<std::size_t>(
+        common_key + ".updateReconciliationInterval", 60));
     params["magnetometerCacheDuration"] = Fmi::to_string(
         cfg.get_optional_config_param<int>(common_key + ".magnetometerCacheDuration", 0));
     params["finCacheDuration"] =
@@ -212,6 +214,8 @@ void readOracleCommonInfo(Spine::ConfigBase& cfg,
       cfg.get_optional_config_param<std::size_t>(common_key + ".flashCacheUpdateInterval", 0));
   params["updateExtraInterval"] = Fmi::to_string(
       cfg.get_optional_config_param<std::size_t>(common_key + ".updateExtraInterval", 10));
+  params["updateReconciliationInterval"] = Fmi::to_string(cfg.get_optional_config_param<std::size_t>(
+      common_key + ".updateReconciliationInterval", 60));
   params["finCacheDuration"] =
       Fmi::to_string(cfg.get_optional_config_param<int>(common_key + ".finCacheDuration", 0));
   params["finMemoryCacheDuration"] =
@@ -611,6 +615,8 @@ void DatabaseDriverInfo::readSpatiaLiteCommonInfo(Spine::ConfigBase& cfg,
       params[key] = Fmi::to_string(cfg.get_optional_config_param<int>(common_key + "." + key, 0));
     params["updateExtraInterval"] = Fmi::to_string(
         cfg.get_optional_config_param<std::size_t>(common_key + ".updateExtraInterval", 10));
+    params["updateReconciliationInterval"] = Fmi::to_string(cfg.get_optional_config_param<std::size_t>(
+        common_key + ".updateReconciliationInterval", 60));
     return;
   }
 

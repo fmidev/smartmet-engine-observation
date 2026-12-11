@@ -4,7 +4,7 @@
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
 Version: 26.12.11
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: MIT
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -181,6 +181,10 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Fri Dec 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.11-2.fmi
+- Cache updates reread the rows modified during the last updateReconciliationInterval minutes (default 60) once per interval, so that rows of transactions committed later than updateExtraInterval allows are not skipped for good
+- ABI change: DatabaseDriverParameters and ObservationCacheAdminBase have new members
+
 * Fri Dec 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.11-1.fmi
 - Moving station cache updates no longer window the whole moving_locations_v1 view (2.5 s to 25 ms per update)
 - Observation queries use a plain station IN list for any number of stations; the observations_v2 join for 10+ stations was slower and failed in the PostgreSQL cache database

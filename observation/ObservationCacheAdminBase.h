@@ -9,6 +9,7 @@
 #include <atomic>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <utility>
@@ -166,7 +167,17 @@ class ObservationCacheAdminBase
   std::shared_ptr<ObservationCache> getCache(const std::string& tablename) const;
   std::string driverName() const;
 
+  Fmi::DateTime updateModifiedSince(const std::string& tablename,
+                                    Fmi::DateTime last_modified,
+                                    Fmi::DateTime& reconciliation_time) const;
+  void reconciliationDone(const std::string& tablename,
+                          const Fmi::DateTime& reconciliation_time) const;
+
   std::shared_ptr<Fmi::AsyncTaskGroup> itsBackgroundTasks;
+
+  // The times of the latest successful reconciliation updates by table
+  mutable std::mutex itsReconciliationMutex;
+  mutable std::map<std::string, Fmi::DateTime> itsReconciliationTimes;
 };
 
 }  // namespace Observation

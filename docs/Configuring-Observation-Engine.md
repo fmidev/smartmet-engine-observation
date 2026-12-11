@@ -314,6 +314,7 @@ group.
 | `disableAllCacheUpdates` | false | Do not update the caches of the driver. |
 | `finCacheUpdateInterval`, `extCacheUpdateInterval`, `flashCacheUpdateInterval`, `magnetometerCacheUpdateInterval`, `stationsCacheUpdateInterval` | 0 | Seconds between the cache updates of FMI observations, road and foreign observations, lightning, magnetometer data and stations. 0 disables the updates. |
 | `updateExtraInterval` | 10 | Seconds subtracted from the latest modification time when updating, to catch late rows. |
+| `updateReconciliationInterval` | 60 | Minutes between reconciliation updates of FMI observations, road and foreign observations, lightning and magnetometer data. Such an update also rereads the rows modified during the last interval. The database writers stamp rows with the start time of their transaction, but the rows become visible only when it commits, so a transaction committed later than `updateExtraInterval` allows would otherwise leave a permanent gap in the cache. 0 disables reconciliation. |
 | `finCacheDuration`, `extCacheDuration`, `flashCacheDuration`, `magnetometerCacheDuration` | 0 | Hours of data kept in the disk caches. |
 | `finMemoryCacheDuration`, `extMemoryCacheDuration`, `flashMemoryCacheDuration` | 0 | Hours of data kept in the memory caches, 0 disables them. |
 | `finCacheUpdateSize`, `extCacheUpdateSize` | 0 | Hours read from the database at a time when the cache is far behind, 0 for no limit. |
