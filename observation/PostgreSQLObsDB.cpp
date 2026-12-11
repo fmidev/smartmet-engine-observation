@@ -1484,13 +1484,34 @@ Fmi::DateTime PostgreSQLObsDB::getLatestDataUpdateTime(const std::string& tablen
     std::string sqlStmt;
     if (tablename == OBSERVATION_DATA_TABLE)
     {
-      sqlStmt =
-          "select EXTRACT(EPOCH FROM MAX(date_trunc('seconds', modified_last))) from "
-          "observation_data_r1 where modified_last IS NOT NULL AND modified_last >='" +
-          Fmi::to_iso_extended_string(starttime) + "' AND modified_last <='" +
-          Fmi::to_iso_extended_string(endtime) + "'";
-      if (!producer_ids.empty())
-        sqlStmt.append(" AND producer_id in (" + producer_ids + ")");
+      // Same value as MAX(modified_last) over observation_data_r1, but MAX() over the view joins
+      // every row modified in the window before aggregating (3-4 s for one day). The view is a
+      // UNION ALL of three branches. The second one reads the same observation_data_v2 rows as
+      // the first with extra conditions, so the maximum is the greater of the newest visible
+      // rows in the first (observation_data_v2, storage 462) and third (minute_data_v2, storage
+      // 483) branches, found newest first through the modified_last indexes (a few ms).
+      // NOTE: this repeats the view definition. If the view changes, this must change too.
+      const std::string producer_condition =
+          (producer_ids.empty() ? "" : " AND c.producer_id IN (" + producer_ids + ")");
+      const auto branch = [&](const char* table, int storage_id)
+      {
+        return fmt::format(
+            "(SELECT d.modified_last FROM {0} d "
+            "JOIN observation_v1 o ON o.observation_id = d.observation_id AND o.storage_id = {1} "
+            "JOIN observation_configuration_v1 c ON c.observation_id = d.observation_id "
+            "AND c.access_policy = 0 AND d.data_time >= c.configuration_start "
+            "AND d.data_time <= c.configuration_end{2} "
+            "WHERE d.modified_last IS NOT NULL AND d.modified_last >= '{3}' "
+            "AND d.modified_last <= '{4}' ORDER BY d.modified_last DESC LIMIT 1)",
+            table,
+            storage_id,
+            producer_condition,
+            Fmi::to_iso_extended_string(starttime),
+            Fmi::to_iso_extended_string(endtime));
+      };
+      sqlStmt = "select EXTRACT(EPOCH FROM date_trunc('seconds', GREATEST(" +
+                branch("observation_data_v2", 462) + ", " + branch("minute_data_v2", 483) +
+                ")))";
     }
     else if (tablename == WEATHER_DATA_QC_TABLE)
     {
