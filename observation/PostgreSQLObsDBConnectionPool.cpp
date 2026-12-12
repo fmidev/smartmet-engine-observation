@@ -209,15 +209,10 @@ void PostgreSQLObsDBConnectionPool::releaseConnection(int connectionId)
 {
   try
   {
-    // This mutex is not needed since writing the int is atomic. In fact, if there is a queue to
-    // get connections, releasing a PostgreSQL back to the pool would have to compete against the
-    // threads which are trying to get a connection. The more requests are coming, the less
-    // chances we have of releasing the connection back to the pool, which may escalate the
-    // problem - Mika
-
-    // boost::mutex::scoped_lock lock(itsGetMutex);
-
-    // Do "destructor" stuff here, because PostgreSQL instances are never destructed
+    // The lock orders the use of the connection by this thread before its use by the thread
+    // which gets it next. Threads waiting for a connection sleep without holding the lock, so
+    // releasing a connection does not have to compete with them for long.
+    Spine::WriteLock lock(itsGetMutex);
 
     // Release the worker to the pool
     itsWorkingList.at(static_cast<unsigned>(connectionId)) = 0;
