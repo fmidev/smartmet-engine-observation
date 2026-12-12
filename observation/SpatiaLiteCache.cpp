@@ -1536,6 +1536,7 @@ void SpatiaLiteCache::readConfig(const Spine::ConfigBase & /* cfg */)
 
 Fmi::Cache::CacheStatistics SpatiaLiteCache::getCacheStats() const
 {
+  Spine::ReadLock lock(itsCacheStatisticsMutex);
   return itsCacheStatistics;
 }
 

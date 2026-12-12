@@ -192,12 +192,12 @@ TS::TimeSeriesVectorPtr PostgreSQLCache::valuesFromCache(Settings &settings)
       if ((settings.stationtype == "road" || settings.stationtype == "foreign") &&
           timeIntervalWeatherDataQCIsCached(settings.starttime, settings.endtime))
       {
-        ++itsCacheStatistics.at(WEATHER_DATA_QC_TABLE).hits;
+        hit(WEATHER_DATA_QC_TABLE);
         ret = db->getWeatherDataQCData(stations, settings, *sinfo, itsTimeZones, itsExtMemoryCache);
       }
       else
       {
-        ++itsCacheStatistics.at(OBSERVATION_DATA_TABLE).hits;
+        hit(OBSERVATION_DATA_TABLE);
 
         ret = db->CommonDatabaseFunctions::getObservationData(
             stations, settings, *sinfo, itsTimeZones, itsObservationMemoryCache);
@@ -250,13 +250,13 @@ TS::TimeSeriesVectorPtr PostgreSQLCache::valuesFromCache(
       if ((settings.stationtype == "road" || settings.stationtype == "foreign") &&
           timeIntervalWeatherDataQCIsCached(settings.starttime, settings.endtime))
       {
-        ++itsCacheStatistics.at(WEATHER_DATA_QC_TABLE).hits;
+        hit(WEATHER_DATA_QC_TABLE);
         ret = db->getWeatherDataQCData(
             stations, settings, *sinfo, timeSeriesOptions, itsTimeZones, itsExtMemoryCache);
       }
       else
       {
-        ++itsCacheStatistics.at(OBSERVATION_DATA_TABLE).hits;
+        hit(OBSERVATION_DATA_TABLE);
         ret = db->getObservationData(
             stations, settings, *sinfo, timeSeriesOptions, itsTimeZones, itsObservationMemoryCache);
       }
@@ -277,7 +277,7 @@ TS::TimeSeriesVectorPtr PostgreSQLCache::flashValuesFromPostgreSQL(const Setting
 
     PoolType::Ptr db = itsConnectionPool->get();
     db->setDebug(settings.debug_options);
-    ++itsCacheStatistics.at(FLASH_DATA_TABLE).hits;
+    hit(FLASH_DATA_TABLE);
     ret = db->getFlashData(settings, itsTimeZones);
 
     return ret;
@@ -295,7 +295,7 @@ TS::TimeSeriesVectorPtr PostgreSQLCache::roadCloudValuesFromPostgreSQL(
     TS::TimeSeriesVectorPtr ret(new TS::TimeSeriesVector);
 
     PoolType::Ptr db = itsConnectionPool->get();
-    ++itsCacheStatistics.at(ROADCLOUD_DATA_TABLE).hits;
+    hit(ROADCLOUD_DATA_TABLE);
     ret = db->getRoadCloudData(settings, itsParameters.parameterMap, itsTimeZones);
 
     return ret;
@@ -314,7 +314,7 @@ TS::TimeSeriesVectorPtr PostgreSQLCache::netAtmoValuesFromPostgreSQL(const Setti
 
     PoolType::Ptr db = itsConnectionPool->get();
     db->setDebug(settings.debug_options);
-    ++itsCacheStatistics.at(NETATMO_DATA_TABLE).hits;
+    hit(NETATMO_DATA_TABLE);
     ret = db->getNetAtmoData(settings, itsParameters.parameterMap, itsTimeZones);
 
     return ret;
@@ -333,7 +333,7 @@ TS::TimeSeriesVectorPtr PostgreSQLCache::fmiIoTValuesFromPostgreSQL(const Settin
 
     PoolType::Ptr db = itsConnectionPool->get();
     db->setDebug(settings.debug_options);
-    ++itsCacheStatistics.at(FMI_IOT_DATA_TABLE).hits;
+    hit(FMI_IOT_DATA_TABLE);
     ret = db->getFmiIoTData(settings, itsParameters.parameterMap, itsTimeZones);
 
     return ret;
@@ -352,7 +352,7 @@ TS::TimeSeriesVectorPtr PostgreSQLCache::tapsiQcValuesFromPostgreSQL(const Setti
 
     PoolType::Ptr db = itsConnectionPool->get();
     db->setDebug(settings.debug_options);
-    ++itsCacheStatistics.at(TAPSI_QC_DATA_TABLE).hits;
+    hit(TAPSI_QC_DATA_TABLE);
     ret = db->getTapsiQcData(settings, itsParameters.parameterMap, itsTimeZones);
 
     return ret;
