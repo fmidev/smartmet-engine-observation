@@ -3,8 +3,8 @@
 %define SPECNAME smartmet-engine-%{DIRNAME}
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
-Version: 26.12.11
-Release: 2%{?dist}.fmi
+Version: 26.12.12
+Release: 1%{?dist}.fmi
 License: MIT
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -181,6 +181,9 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Sat Dec 12 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.12-1.fmi
+- PostgreSQL connections are returned to the pool under the pool lock
+
 * Fri Dec 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.11-2.fmi
 - Cache updates reread the rows modified during the last updateReconciliationInterval minutes (default 60) once per interval, so that rows of transactions committed later than updateExtraInterval allows are not skipped for good
 - ABI change: DatabaseDriverParameters and ObservationCacheAdminBase have new members
