@@ -13,6 +13,11 @@ namespace SmartMet::Spine
 class ConfigBase;
 }  // namespace SmartMet::Spine
 
+namespace Fmi::Database
+{
+struct PostgreSQLConnectionOptions;
+}  // namespace Fmi::Database
+
 namespace SmartMet
 {
 namespace Engine
@@ -107,6 +112,11 @@ class DatabaseDriverInfo
   std::vector<DatabaseDriverInfoItem> itsDatabaseDriverInfoItems;
   std::map<std::string, CacheInfoItem> itsCacheInfoItems;  // Cache name -> cahecinfo
 };
+
+// Copy the dead connection detection settings (tcp_user_timeout, keepalives_*) read from
+// connect_info into the libpq connection options
+void setTcpOptions(const std::map<std::string, std::string>& params,
+                   Fmi::Database::PostgreSQLConnectionOptions& options);
 
 }  // namespace Observation
 }  // namespace Engine

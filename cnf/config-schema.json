@@ -192,6 +192,33 @@
           "min": 0,
           "unit": "seconds",
           "doc": "Log queries slower than this; 0 = none."
+        },
+        "tcp_user_timeout": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "unit": "milliseconds",
+          "doc": "Abort the connection when sent data stays unacknowledged this long (libpq tcp_user_timeout); 0 = kernel default."
+        },
+        "keepalives_idle": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "unit": "seconds",
+          "doc": "Inactivity before the first TCP keepalive probe; 0 = libpq default."
+        },
+        "keepalives_interval": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "unit": "seconds",
+          "doc": "Interval between unacknowledged keepalive probes; 0 = libpq default."
+        },
+        "keepalives_count": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "doc": "Unacknowledged keepalive probes before the connection is dead; 0 = libpq default."
         }
       }
     },
@@ -288,6 +315,33 @@
               "default": 0,
               "min": 0,
               "unit": "seconds"
+            },
+            "tcp_user_timeout": {
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "unit": "milliseconds",
+              "doc": "Abort the connection when sent data stays unacknowledged this long (libpq tcp_user_timeout); 0 = kernel default."
+            },
+            "keepalives_idle": {
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "unit": "seconds",
+              "doc": "Inactivity before the first TCP keepalive probe; 0 = libpq default."
+            },
+            "keepalives_interval": {
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "unit": "seconds",
+              "doc": "Interval between unacknowledged keepalive probes; 0 = libpq default."
+            },
+            "keepalives_count": {
+              "type": "int",
+              "default": 0,
+              "min": 0,
+              "doc": "Unacknowledged keepalive probes before the connection is dead; 0 = libpq default."
             },
             "spatialiteFile": {
               "type": "string",

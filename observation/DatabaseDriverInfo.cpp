@@ -3,6 +3,7 @@
 #include <boost/asio/ip/host_name.hpp>
 #include <macgyver/AnsiEscapeCodes.h>
 #include <macgyver/Exception.h>
+#include <macgyver/PostgreSQLConnection.h>
 #include <macgyver/StringConversion.h>
 #include <spine/ConfigBase.h>
 #include <spine/Convenience.h>
@@ -86,6 +87,13 @@ void readPostgreSQLConnectInfo(Spine::ConfigBase& cfg,
       Fmi::to_string(cfg.get_mandatory_config_param<int>(common_key + ".connect_timeout"));
   params["slow_query_limit"] =
       Fmi::to_string(cfg.get_optional_config_param<int>(common_key + ".slow_query_limit", 0));
+
+  // Detection of dead connections, passed to libpq as the parameters of the same name.
+  // 0 (the default) leaves them out, i.e. the libpq and kernel defaults apply.
+  for (const char* name :
+       {"tcp_user_timeout", "keepalives_idle", "keepalives_interval", "keepalives_count"})
+    params[name] =
+        Fmi::to_string(cfg.get_optional_config_param<unsigned int>(common_key + "." + name, 0));
 }
 
 void readPostgreSQLCommonInfo(Spine::ConfigBase& cfg,
@@ -857,6 +865,31 @@ std::ostream& operator<<(std::ostream& out, const DatabaseDriverInfo& driverInfo
     printCacheInfoItem(out, item.first, item.second);
 
   return out;
+}
+
+void setTcpOptions(const std::map<std::string, std::string>& params,
+                   Fmi::Database::PostgreSQLConnectionOptions& options)
+{
+  try
+  {
+    using Options = Fmi::Database::PostgreSQLConnectionOptions;
+    const std::pair<const char*, unsigned int Options::*> settings[] = {
+        {"tcp_user_timeout", &Options::tcp_user_timeout},
+        {"keepalives_idle", &Options::keepalives_idle},
+        {"keepalives_interval", &Options::keepalives_interval},
+        {"keepalives_count", &Options::keepalives_count}};
+
+    for (const auto& setting : settings)
+    {
+      auto pos = params.find(setting.first);
+      if (pos != params.end())
+        options.*setting.second = Fmi::stoul(pos->second);
+    }
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Operation failed!");
+  }
 }
 
 }  // namespace Observation

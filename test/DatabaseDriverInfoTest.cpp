@@ -7,6 +7,7 @@
 #endif
 
 #include "DatabaseDriverInfo.h"
+#include <macgyver/PostgreSQLConnection.h>
 #include <spine/ConfigBase.h>
 #include <libconfig.h++>
 #include <memory>
@@ -72,10 +73,53 @@ database_driver_info:
 );
 )";
 
-DatabaseDriverInfo read_config()
+// Two PostgreSQL drivers, one with the dead connection detection settings and one without
+const char* postgresql_config_text = R"(
+database_info:
+{
+  connect_info:
+  {
+    postgresql_tcp_fmi_observations:
+    {
+      host = "localhost"; port = 5432; database = "obs"; username = "u"; password = "";
+      encoding = "UTF8"; connect_timeout = 30;
+      tcp_user_timeout = 20000; keepalives_idle = 60; keepalives_interval = 10;
+      keepalives_count = 3;
+    };
+    postgresql_plain_fmi_observations:
+    {
+      host = "localhost"; port = 5432; database = "obs"; username = "u"; password = "";
+      encoding = "UTF8"; connect_timeout = 30;
+    };
+  };
+  common_info:
+  {
+    postgresql_tcp_fmi_observations: { loadStations = false; };
+    postgresql_plain_fmi_observations: { loadStations = false; };
+  };
+};
+
+database_driver_info:
+(
+  {
+    name = "postgresql_tcp_fmi_observations";
+    tables = ["observation_data"];
+    caches = [];
+    active = true;
+  },
+  {
+    name = "postgresql_plain_fmi_observations";
+    tables = ["weather_data_qc"];
+    caches = [];
+    active = true;
+  }
+);
+)";
+
+DatabaseDriverInfo read_config(const char* text = config_text)
 {
   auto lc = std::make_shared<libconfig::Config>();
-  lc->readString(config_text);
+  lc->readString(text);
   Spine::ConfigBase cfg(lc, "DatabaseDriverInfoTest");
   DatabaseDriverInfo info;
   info.readConfig(cfg);
@@ -105,4 +149,27 @@ TEST_CASE("SpatiaLite driver reads its cache durations and update intervals")
   // Settings which are not given default to zero, as for the other drivers
   CHECK(driver.getIntParameterValue("extMemoryCacheDuration", -1) == 0);
   CHECK(driver.getIntParameterValue("extCacheUpdateInterval", -1) == 0);
+}
+
+TEST_CASE("PostgreSQL drivers pass the dead connection detection settings to libpq")
+{
+  const auto info = read_config(postgresql_config_text);
+
+  Fmi::Database::PostgreSQLConnectionOptions with;
+  setTcpOptions(info.getDatabaseDriverInfo("postgresql_tcp_fmi_observations").params, with);
+  CHECK(with.tcp_user_timeout == 20000);
+  CHECK(with.keepalives_idle == 60);
+  CHECK(with.keepalives_interval == 10);
+  CHECK(with.keepalives_count == 3);
+  const std::string conn = with.toString();
+  CHECK(conn.find("tcp_user_timeout=20000") != std::string::npos);
+  CHECK(conn.find("keepalives_idle=60") != std::string::npos);
+
+  // Not given: nothing is added to the connection string
+  Fmi::Database::PostgreSQLConnectionOptions without;
+  setTcpOptions(info.getDatabaseDriverInfo("postgresql_plain_fmi_observations").params, without);
+  CHECK(without.tcp_user_timeout == 0);
+  CHECK(without.keepalives_count == 0);
+  CHECK(without.toString().find("keepalives") == std::string::npos);
+  CHECK(without.toString().find("tcp_user_timeout") == std::string::npos);
 }

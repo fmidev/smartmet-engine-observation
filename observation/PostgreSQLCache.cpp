@@ -1146,6 +1146,8 @@ void PostgreSQLCache::readConfig(const Spine::ConfigBase & /* cfg */)
     if (pos != itsCacheInfo.params.end())
       itsParameters.postgresql.slow_query_limit = Fmi::stoi(pos->second);
 
+    setTcpOptions(itsCacheInfo.params, itsParameters.postgresql);
+
     itsParameters.connectionPoolSize = Fmi::stoi(itsCacheInfo.params.at("poolSize"));
     itsParameters.maxInsertSize = Fmi::stoi(itsCacheInfo.params.at("maxInsertSize"));
     itsParameters.dataInsertCacheSize = Fmi::stoi(itsCacheInfo.params.at("dataInsertCacheSize"));

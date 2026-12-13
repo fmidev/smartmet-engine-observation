@@ -86,6 +86,8 @@ void PostgreSQLDatabaseDriver::readConfig(Spine::ConfigBase &cfg)
     if (pos != driverInfo.params.end())
       connectionOptions.slow_query_limit = Fmi::stoi(pos->second);
 
+    setTcpOptions(driverInfo.params, connectionOptions);
+
     itsParameters.connectionOptions.push_back(connectionOptions);
     itsParameters.connectionPoolSize.push_back(Fmi::stoi(driverInfo.params.at("poolSize")));
 

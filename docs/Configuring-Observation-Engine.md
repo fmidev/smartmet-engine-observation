@@ -270,6 +270,10 @@ database_info:
 			encoding        = "UTF8";
 			connect_timeout = 30;
 			// slow_query_limit = 0;
+			// tcp_user_timeout = 20000;
+			// keepalives_idle = 60;
+			// keepalives_interval = 10;
+			// keepalives_count = 3;
 		};
 		spatialite_common_cache:
 		{
@@ -294,6 +298,12 @@ database_info:
 
 **`connect_info`** of a PostgreSQL driver or cache requires `host`, `port`, `database`,
 `username`, `password`, `encoding` and `connect_timeout`; `slow_query_limit` is optional.
+The optional `tcp_user_timeout` (milliseconds) and `keepalives_idle`, `keepalives_interval`
+(seconds) and `keepalives_count` are passed to libpq as the connection parameters of the same
+name, and default to 0, which leaves the libpq and kernel defaults in effect. They let the
+engine notice a connection which the network has silently dropped, for example a pooled
+connection removed by a firewall, instead of waiting for the kernel to give up retransmitting,
+which takes 15-20 minutes by default.
 A SpatiaLite cache requires `spatialiteFile`. An Oracle driver requires `service`,
 `username` and `password`, and takes optional `nls_lang` (default `NLS_LANG=.UTF8`) and
 `poolSize` (default: the top-level `database_driver.poolSize`). An `override` list of
