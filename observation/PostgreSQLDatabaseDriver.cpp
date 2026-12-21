@@ -51,7 +51,7 @@ void PostgreSQLDatabaseDriver::initializeConnectionPool()
               itsDriverName,
           itsParameters.quiet);
     }
-    else
+    else if (!Spine::Reactor::isShuttingDown())
     {
       logMessage(
           "[PostgreSQLDatabaseDriver] PostgreSQL connection pool initialization unsuccessful for " +
@@ -127,6 +127,8 @@ void PostgreSQLDatabaseDriver::init(Engine *obsengine)
         itsParameters.quiet);
     itsObsEngine = obsengine;
     initializeConnectionPool();
+    if (Spine::Reactor::isShuttingDown())
+      return;
 
     // Caches
     std::shared_ptr<ObservationCacheAdminPostgreSQL> cacheAdmin(new ObservationCacheAdminPostgreSQL(

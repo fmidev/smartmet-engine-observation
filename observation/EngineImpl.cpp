@@ -343,6 +343,8 @@ void EngineImpl::init()
     itsDatabaseRegistry->loadConfigurations(itsEngineParameters->dbRegistryFolderPath);
 
     itsGeonames = itsReactor->getEngine<Geonames::Engine>("Geonames", nullptr);
+    if (Spine::Reactor::isShuttingDown())
+      return;
 
     // Initialize the caches
     initializeCache();
@@ -361,6 +363,8 @@ void EngineImpl::init()
           itsEngineParameters->quiet);
       itsDatabaseDriver->init(this);
     }
+    if (Spine::Reactor::isShuttingDown())
+      return;
 
     SpecialParameters::setGeonames(getGeonames());
     Utils::setParameterTranslations(
@@ -376,6 +380,8 @@ void EngineImpl::init()
 
     // Get measurand info from DB
     initMeasurandInfo();
+    if (Spine::Reactor::isShuttingDown())
+      return;
 
     Spine::Reactor *reactor = Spine::Reactor::instance;
     if (reactor)

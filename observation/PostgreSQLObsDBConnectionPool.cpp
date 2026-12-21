@@ -1,3 +1,4 @@
+#include <spine/Reactor.h>
 #include "PostgreSQLObsDBConnectionPool.h"
 #include "EngineParameters.h"
 #include "PostgreSQLDriverParameters.h"
@@ -69,6 +70,9 @@ bool PostgreSQLObsDBConnectionPool::initializePool(const StationtypeConfig& stc,
     unsigned long tofill = itsServicePool[filled];
     for (unsigned int i = 0; i < itsWorkingList.size(); i++)
     {
+      if (Spine::Reactor::isShuttingDown())
+        return false;
+
       try
       {
         // Logon here

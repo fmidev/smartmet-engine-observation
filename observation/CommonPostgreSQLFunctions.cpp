@@ -1,3 +1,4 @@
+#include <spine/Reactor.h>
 #include "CommonPostgreSQLFunctions.h"
 #include "AsDouble.h"
 #include "DBQueryUtils.h"
@@ -364,7 +365,9 @@ CommonPostgreSQLFunctions::CommonPostgreSQLFunctions(
   try
   {
     itsDB.open(connectionOptions);
-    boost::this_thread::sleep_for(boost::chrono::milliseconds(1000));
+    // Keep the connection pacing, but bound the wait during shutdown.
+    for (int i = 0; i < 20 && !Spine::Reactor::isShuttingDown(); ++i)
+      boost::this_thread::sleep_for(boost::chrono::milliseconds(50));
 
     if (itsDB.isConnected())
       itsPostgreDataTypes = itsDB.dataTypes();
