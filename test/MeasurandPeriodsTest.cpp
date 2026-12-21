@@ -92,7 +92,8 @@ TEST_CASE("Element limit is checked before the query")
   CHECK_THROWS(MeasurandPeriods::check_request_limits(settings, {1}, 1));
   CHECK_NOTHROW(MeasurandPeriods::check_request_limits(settings, {11}, 1));
 
-  // No limit, no check
+  // No configured limit, the built-in ceiling of 100 million elements applies
   settings.requestLimits.maxelements = 0;
-  CHECK_NOTHROW(MeasurandPeriods::check_request_limits(settings, {1}, 100));
+  CHECK_NOTHROW(MeasurandPeriods::check_request_limits(settings, {1}, 10));
+  CHECK_THROWS(MeasurandPeriods::check_request_limits(settings, {1}, 100));
 }
