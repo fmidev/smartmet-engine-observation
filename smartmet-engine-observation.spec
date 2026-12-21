@@ -3,8 +3,8 @@
 %define SPECNAME smartmet-engine-%{DIRNAME}
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
-Version: 26.12.12
-Release: 2%{?dist}.fmi
+Version: 26.12.21
+Release: 1%{?dist}.fmi
 License: MIT
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -37,7 +37,7 @@ BuildRequires: smartmet-engine-geonames-devel >= 26.12.3-2
 BuildRequires: smartmet-library-locus-devel >= 26.12.3
 BuildRequires: smartmet-library-macgyver-devel >= 26.12.11
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
-BuildRequires: smartmet-library-timeseries-devel >= 26.12.3
+BuildRequires: smartmet-library-timeseries-devel >= 26.12.21
 BuildRequires: sqlite3pp-devel >= 1.0.9
 BuildRequires: curl-devel >= 7.61.0
 BuildRequires: smartmet-utils-devel >= 26.10.15
@@ -54,7 +54,7 @@ Requires: smartmet-engine-geonames >= 26.12.3-2
 Requires: smartmet-library-locus >= 26.12.3
 Requires: smartmet-library-macgyver >= 26.12.11
 Requires: smartmet-library-spine >= 26.12.3
-Requires: smartmet-library-timeseries >= 26.12.3
+Requires: smartmet-library-timeseries >= 26.12.21
 Requires: smartmet-server >= 26.12.3
 Requires: unixODBC
 
@@ -110,8 +110,8 @@ Obsoletes: smartmet-brainstorm-obsengine-debuginfo < 16.11.1
 #TestRequires: zlib-devel
 #TestRequires: smartmet-engine-geonames-devel >= 26.12.3-2
 #TestRequires: smartmet-library-macgyver-devel >= 26.12.3
-#TestRequires: smartmet-library-timeseries >= 26.12.3
-#TestRequires: smartmet-library-timeseries-devel >= 26.12.3
+#TestRequires: smartmet-library-timeseries >= 26.12.21
+#TestRequires: smartmet-library-timeseries-devel >= 26.12.21
 #TestRequires: smartmet-library-spine >= 26.12.3
 #TestRequires: smartmet-test-data >= 26.10.19
 
@@ -181,6 +181,9 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Mon Dec 21 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.21-1.fmi
+- The observation estimate checked before reading the database uses the built-in ceiling of smartmet-library-timeseries also when maxelements is zero (unlimited)
+
 * Sat Dec 12 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.12-2.fmi
 - Lock the cache statistics consistently when updating and reading them
 

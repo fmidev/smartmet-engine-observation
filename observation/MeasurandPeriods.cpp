@@ -145,9 +145,9 @@ void check_request_limits(const Settings& settings,
                           const std::vector<int>& measurand_ids,
                           std::size_t nstations)
 {
-  const auto maxelements = settings.requestLimits.maxelements;
-  if (maxelements == 0)
-    return;
+  // A built-in ceiling applies also when the configured limit is zero (unlimited)
+  const auto maxelements =
+      TS::effective_request_limit(settings.requestLimits, TS::RequestLimitMember::ELEMENTS);
 
   const auto estimate = estimate_rows(settings, measurand_ids, nstations);
   if (estimate <= maxelements)
