@@ -3,6 +3,7 @@
 #include <macgyver/StringConversion.h>
 #include <memory>
 #include <ogr_geometry.h>
+#include <tuple>
 
 namespace SmartMet
 {
@@ -12,8 +13,8 @@ namespace Observation
 {
 bool operator<(const FmiIoTStation& lhs, const FmiIoTStation& rhs)
 {
-  return ((lhs.station_id < rhs.station_id) || (lhs.valid_from < rhs.valid_from) ||
-          (lhs.valid_to < rhs.valid_to));
+  return std::tie(lhs.station_id, lhs.valid_from, lhs.valid_to) <
+         std::tie(rhs.station_id, rhs.valid_from, rhs.valid_to);
 }
 
 bool operator==(const FmiIoTStation& lhs, const FmiIoTStation& rhs)
