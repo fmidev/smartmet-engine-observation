@@ -247,7 +247,8 @@ MetaData DatabaseDriverBase::metaData(const std::string& producer, const Setting
   {
     if (itsMetaData.find(producer) != itsMetaData.end())
     {
-      auto& ret = itsMetaData.at(producer);
+      // A copy, since the metadata is shared by the threads
+      auto ret = itsMetaData.at(producer);
       if (!ret.fixedPeriodEndTime)
       {
         // update period end time
