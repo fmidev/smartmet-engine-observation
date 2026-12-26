@@ -541,7 +541,7 @@ SensorResult PostgreSQLDatabaseDriverForFmiData::getSensors(const SensorOptions 
     SensorResult result;
     const auto table = DatabaseDriverBase::resolveDatabaseTableName(
         options.producer, itsParameters.params->stationtypeConfig);
-    if (table != "observation_data_r1")
+    if (table != OBSERVATION_DATA_TABLE)
     {
       // Road and foreign stations (weather_data_qc) have no configurations, their sensors are
       // only in the data
