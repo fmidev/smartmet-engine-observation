@@ -3332,7 +3332,8 @@ LocationDataItems SpatiaLite::readObservationDataOfMovingStationsFromDB(
 
     std::string sqlStmt =
         "SELECT data.fmisid, data.sensor_no, data.data_time, data.measurand_id, data.data_value, "
-        "data.data_quality, data.data_source, m.lon, m.lat, m.elev FROM observation_data "
+        "data.data_quality, data.data_source, m.lon, m.lat, m.elev, data.measurand_no FROM "
+        "observation_data "
         "data JOIN moving_locations m ON (m.station_id = data.fmisid and data.data_time between "
         "m.sdate and m.edate) "
         "AND data.fmisid IN (" +
@@ -3346,8 +3347,8 @@ LocationDataItems SpatiaLite::readObservationDataOfMovingStationsFromDB(
     sqlStmt += getSensorQueryCondition(qmap.sensorNumberToMeasurandIds);
     sqlStmt += "AND " + settings.dataFilter.getSqlClause("data_quality", "data.data_quality") +
                " GROUP BY data.fmisid, data.sensor_no, data.data_time, data.measurand_id, "
-               "data.data_value, data.data_quality, data.data_source, m.lon, m.lat, m.elev "
-               "ORDER BY data.fmisid ASC, data.data_time ASC";
+               "data.data_value, data.data_quality, data.data_source, m.lon, m.lat, m.elev, "
+               "data.measurand_no ORDER BY data.fmisid ASC, data.data_time ASC";
 
     if (itsDebug)
       std::cout << "SpatiaLite: " << sqlStmt << '\n';
@@ -3373,6 +3374,7 @@ LocationDataItems SpatiaLite::readObservationDataOfMovingStationsFromDB(
       obs.longitude = row.get<double>(7);
       obs.latitude = row.get<double>(8);
       obs.elevation = row.get<double>(9);
+      obs.data.measurand_no = row.get<int>(10);
       obs.stationtype = settings.stationtype;
       ret.emplace_back(obs);
     }

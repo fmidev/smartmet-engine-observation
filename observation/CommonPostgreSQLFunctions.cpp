@@ -116,7 +116,7 @@ std::string buildMovingStationsDirectSQL(const std::string &starttime,
       "SELECT data.station_id AS fmisid, data.sensor_no AS sensor_no, EXTRACT(EPOCH FROM "
       "date_trunc('seconds', data.data_time)) AS obstime, "
       "data.measurand_id, data.data_value, data.data_quality, data.data_source, m.lon, m.lat, "
-      "m.elev "
+      "m.elev, data.measurand_no "
       "FROM observation_data_r1 data JOIN moving_locations_v1 m ON (m.station_id = "
       "data.station_id and data.data_time between m.sdate and m.edate" +
       locationCondition +
@@ -135,7 +135,7 @@ std::string buildMovingStationsDirectSQL(const std::string &starttime,
            "',4326),ST_SetSRID(ST_MakePoint(m.lon, m.lat),4326)) ";
   sql +=
       " GROUP BY data.station_id, data.sensor_no, data.data_time, data.measurand_id, "
-      "data.data_value, data.data_quality, data.data_source, m.lon, m.lat, m.elev "
+      "data.data_value, data.data_quality, data.data_source, m.lon, m.lat, m.elev, data.measurand_no "
       "ORDER BY fmisid ASC, obstime ASC";
   return sql;
 }
@@ -160,6 +160,8 @@ LocationDataItem parseMovingStationObservation(const Row &row)
   obs.longitude = as_double(row[7]);
   obs.latitude = as_double(row[8]);
   obs.elevation = as_double(row[9]);
+  if (!row[10].is_null())
+    obs.data.measurand_no = as_int(row[10]);
   return obs;
 }
 
@@ -603,7 +605,8 @@ LocationDataItems CommonPostgreSQLFunctions::readObservationDataFromDB(
     std::string sqlStmt =
         "SELECT data." + stationColumn + ", data.sensor_no AS sensor_no, EXTRACT(EPOCH FROM " +
         timestampColumn +
-        ") AS obstime, data.measurand_id, data_value, data_quality, data_source FROM " + tableName +
+        ") AS obstime, data.measurand_id, data_value, data_quality, data_source, measurand_no FROM " +
+        tableName +
         " data ";
 
     // A plain IN list for any number of stations. Joining observations_v2 for long lists was
@@ -677,7 +680,8 @@ LocationDataItems CommonPostgreSQLFunctions::readObservationDataFromDB(
                        int measurand_id,
                        std::optional<double> data_value,
                        std::optional<int> data_quality,
-                       std::optional<int> data_source)
+                       std::optional<int> data_source,
+                       std::optional<int> measurand_no)
                    {
                      LocationDataItem obs;
                      obs.data.fmisid = fmisid;
@@ -691,6 +695,8 @@ LocationDataItems CommonPostgreSQLFunctions::readObservationDataFromDB(
                        obs.data.data_quality = *data_quality;
                      if (data_source)
                        obs.data.data_source = *data_source;
+                     if (measurand_no)
+                       obs.data.measurand_no = *measurand_no;
                      add_observation(obs);
                    });
     }
@@ -710,6 +716,8 @@ LocationDataItems CommonPostgreSQLFunctions::readObservationDataFromDB(
           obs.data.data_quality = as_int(row[5]);
         if (!row[6].is_null())
           obs.data.data_source = as_int(row[6]);
+        if (!row[7].is_null())
+          obs.data.measurand_no = as_int(row[7]);
         add_observation(obs);
       }
     }
