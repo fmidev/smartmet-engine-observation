@@ -25,11 +25,7 @@ void addStationItems(DataItems &newobs,
                      std::size_t i, std::size_t j)
 {
   for (std::size_t k = i; k < j; k++)
-  {
-    const auto &item = cacheData[new_items[k]];
-    if (item.measurand_id != 9999)
-      newobs.push_back(item);
-  }
+    newobs.push_back(cacheData[new_items[k]]);
 }
 
 bool isSensorOK(const DataItem &obs, const std::set<int> &valid_sensors)
@@ -213,6 +209,13 @@ std::size_t ObservationMemoryCache::fill(const DataItems& cacheData) const
         // Remove modified observations
         auto last = std::unique(newobs->begin(), newobs->end());
         newobs->erase(last, newobs->end());
+
+        // Values updated to 9999 have been marked missing, and are removed as in the SpatiaLite
+        // cache. This must be done only after they have replaced the old values.
+        newobs->erase(std::remove_if(newobs->begin(),
+                                     newobs->end(),
+                                     [](const DataItem &obs) { return obs.data_value == 9999; }),
+                      newobs->end());
 
         // And store the new station data back to the atomic_shared_ptr
         pos->second->store(newobs);

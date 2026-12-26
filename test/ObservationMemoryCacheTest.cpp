@@ -82,6 +82,12 @@ TEST_CASE("Test modified_last")
 
     REQUIRE(obs.size() == 1);
     REQUIRE(obs[0].data.data_quality == 9);
+
+    // An update to 9999 marks the observation missing, the old value must not remain
+    items[0].modified_last = modtime + Fmi::Hours(1);
+    items[0].data_value = 9999;
+    cache.fill(items);
+    REQUIRE(cache.read_observations(stations, settings, stationinfo, groups, qmap).empty());
   }
 }
 
