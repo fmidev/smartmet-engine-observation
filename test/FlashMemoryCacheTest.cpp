@@ -160,3 +160,36 @@ TEST_CASE("Flash memory cache keeps the strokes at its start time")
   REQUIRE(cache.getStartTime() == t0);
   REQUIRE(cache.getFlashCount(t0, t0 + Fmi::Hours(1), {}).flashcount == 2);
 }
+
+TEST_CASE("Flash memory cache strokes")
+{
+  const auto count = [](const FlashMemoryCache& cache)
+  { return cache.getFlashCount(t0, t0 + Fmi::Minutes(10), {}); };
+
+  // The strokes of a flash have the same flash_id, and only the first one has a multiplicity
+  FlashDataItems items{stroke(1, 25, 60.5, 7), stroke(1, 25.1, 60.5, 7), stroke(1, 25.2, 60.5, 7)};
+  for (auto& item : items)
+    item.modified_last = t0 + Fmi::Minutes(2);
+  items[0].multiplicity = 3;
+  items[1].stroke_time_fraction = 100;
+  items[2].stroke_time_fraction = 200;
+
+  FlashMemoryCache cache;
+  cache.fill(items);
+
+  SECTION("All strokes of a flash are kept")
+  {
+    REQUIRE(count(cache).flashcount == 1);
+    REQUIRE(count(cache).strokecount == 2);
+  }
+
+  SECTION("A modified stroke replaces the earlier version")
+  {
+    auto changed = items[1];
+    changed.modified_last = t0 + Fmi::Minutes(5);
+    changed.multiplicity = 1;
+    cache.fill({changed});
+    REQUIRE(count(cache).flashcount == 2);
+    REQUIRE(count(cache).strokecount == 1);
+  }
+}

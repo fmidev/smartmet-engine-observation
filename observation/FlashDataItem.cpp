@@ -47,7 +47,9 @@ std::size_t FlashDataItem::hash_value() const
 
 bool FlashDataItem::operator==(const FlashDataItem& other) const
 {
-  return flash_id == other.flash_id;
+  // The primary key of the stroke in the databases. All strokes of a flash have the same flash_id.
+  return stroke_time == other.stroke_time && stroke_time_fraction == other.stroke_time_fraction &&
+         flash_id == other.flash_id;
 }
 
 bool FlashDataItem::operator<(const FlashDataItem& other) const
