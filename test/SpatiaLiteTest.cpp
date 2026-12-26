@@ -431,6 +431,27 @@ TEST_CASE("Moving stations are searched by area from the cached locations")
     db.getMovingStations(stations, settings, "POLYGON((24 59,26 59,26 61,24 61,24 59))");
     REQUIRE(stations.size() == 1);
     REQUIRE(stations[0].fmisid == 1001);
+
+    // The latest location is open ended until the station moves on
+    MovingLocationItems moved(1, locations[0]);
+    moved[0].sdate = Fmi::DateTime::from_string("2026-09-02 00:00:01");
+    moved[0].edate = Fmi::DateTime::from_string("9999-12-31 00:00:00");
+    REQUIRE(db.fillMovingLocationsCache(moved, status) == 1);
+
+    moved.push_back(moved[0]);
+    moved[0].edate = Fmi::DateTime::from_string("2026-09-03 00:00:00");
+    moved[1].sdate = Fmi::DateTime::from_string("2026-09-03 00:00:01");
+    moved[1].lon = 15;
+    REQUIRE(db.fillMovingLocationsCache(moved, status) == 2);
+
+    // The station is no longer in its old location
+    settings.starttime = Fmi::DateTime::from_string("2026-09-03 06:00:00");
+    settings.endtime = Fmi::DateTime::from_string("2026-09-03 12:00:00");
+    stations.clear();
+    db.getMovingStations(stations, settings, "POLYGON((24 59,26 59,26 61,24 61,24 59))");
+    REQUIRE(stations.empty());
+    db.getMovingStations(stations, settings, "POLYGON((14 59,16 59,16 61,14 61,14 59))");
+    REQUIRE(stations.size() == 1);
   }
 }
 

@@ -844,9 +844,15 @@ void SpatiaLite::createMovingLocationsDataTable()
         "PRIMARY KEY (station_id, sdate, edate))");
 
     // Delete redundant old indices, primary key should be preferred
-    itsDB.execute("DROP INDEX IF EXISTS moving_locations_station_id_idx ON");
+    itsDB.execute("DROP INDEX IF EXISTS moving_locations_station_id_idx");
     itsDB.execute("DROP INDEX IF EXISTS moving_locations_sdate_idx");
     itsDB.execute("DROP INDEX IF EXISTS moving_locations_edate_idx");
+
+    // Older versions left the open ended location in the cache once the station had moved on
+    itsDB.execute(
+        "DELETE FROM moving_locations WHERE EXISTS (SELECT 1 FROM moving_locations m WHERE "
+        "m.station_id = moving_locations.station_id AND m.sdate = moving_locations.sdate AND "
+        "m.edate < moving_locations.edate)");
   }
   catch (...)
   {
@@ -2384,9 +2390,20 @@ std::size_t SpatiaLite::fillMovingLocationsCache(const MovingLocationItems &cach
           sqlite3pp::transaction xct(itsDB);
           sqlite3pp::command cmd(itsDB, sqltemplate);
 
+          // The end of the latest location is not known until the station moves on, the old
+          // version of the location must not remain in the cache with the open end time
+          sqlite3pp::command del(
+              itsDB,
+              "DELETE FROM moving_locations WHERE station_id = :station_id AND sdate = :sdate");
+
           for (std::size_t i = 0; i < insert_size; i++)
           {
             const auto &data = cacheData[new_items[i]];
+            del.bind(":station_id", data.station_id);
+            del.bind(":sdate", sdates[i]);
+            execute(del);
+            del.reset();
+
             cmd.bind(":station_id", data.station_id);
             cmd.bind(":sdate", sdates[i]);
             cmd.bind(":edate", edates[i]);
