@@ -677,7 +677,7 @@ std::size_t PostgreSQLCache::fillWeatherDataQCCache(const DataItems &cacheData) 
     // Update what really now really is in the database
     auto start = conn->getOldestWeatherDataQCTime();
     auto end = conn->getLatestWeatherDataQCTime();
-    Spine::WriteLock lock(itsTimeIntervalMutex);
+    Spine::WriteLock lock(itsWeatherDataQCTimeIntervalMutex);
     itsWeatherDataQCTimeIntervalStart = Utils::cache_start_after_fill(
         itsWeatherDataQCTimeIntervalStart, start, isFakeCache(WEATHER_DATA_QC_TABLE));
     itsWeatherDataQCTimeIntervalEnd = end;
@@ -712,7 +712,7 @@ void PostgreSQLCache::cleanWeatherDataQCCache(
     // Update what really remains in the database
     auto start = conn->getOldestWeatherDataQCTime();
     auto end = conn->getLatestWeatherDataQCTime();
-    Spine::WriteLock lock(itsTimeIntervalMutex);
+    Spine::WriteLock lock(itsWeatherDataQCTimeIntervalMutex);
     itsWeatherDataQCTimeIntervalStart = start;
     itsWeatherDataQCTimeIntervalEnd = end;
   }

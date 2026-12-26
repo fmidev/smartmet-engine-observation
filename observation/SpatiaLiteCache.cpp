@@ -1339,7 +1339,7 @@ void SpatiaLiteCache::cleanWeatherDataQCCache(const Fmi::TimeDuration &timetokee
     // Update what really remains in the database
     auto start = conn->getOldestWeatherDataQCTime();
     auto end = conn->getLatestWeatherDataQCTime();
-    Spine::WriteLock lock(itsTimeIntervalMutex);
+    Spine::WriteLock lock(itsWeatherDataQCTimeIntervalMutex);
     itsWeatherDataQCTimeIntervalStart = start;
     itsWeatherDataQCTimeIntervalEnd = end;
   }
