@@ -37,6 +37,12 @@ void ObservationCacheProxy::addCache(const std::string& tablename,
   itsCachesByName.insert(std::make_pair(cache->name(), cache));
 }
 
+void ObservationCacheProxy::setTableCache(const std::string& tablename,
+                                          const std::shared_ptr<ObservationCache>& cache)
+{
+  itsCachesByTableName[tablename] = cache;
+}
+
 void ObservationCacheProxy::shutdown()
 {
   for (const auto& item : itsCachesByName)

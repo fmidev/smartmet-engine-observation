@@ -329,6 +329,28 @@ void readFakeCacheInfo(Spine::ConfigBase& cfg,
   }
 }
 
+// All settings of a memory cache are optional. Without a directory there are no snapshots.
+void readMemoryCacheInfo(Spine::ConfigBase& cfg,
+                         const std::string& name,
+                         std::map<std::string, std::string>& params)
+{
+  const std::string common_key = "database_info.common_info." + name;
+
+  const bool defaultQuiet = cfg.get_optional_config_param<bool>("quiet", false);
+  params["quiet"] =
+      Fmi::to_string(cfg.get_optional_config_param<bool>(common_key + ".quiet", defaultQuiet));
+  params["snapshotInterval"] = Fmi::to_string(
+      cfg.get_optional_config_param<int>(common_key + ".snapshotInterval", 300));
+  params["snapshotDirectory"] = cfg.get_optional_config_param<std::string>(
+      "database_info.connect_info." + name + ".snapshotDirectory", "");
+
+  params["compareWith"] =
+      cfg.get_optional_config_param<std::string>(common_key + ".compareWith", "");
+
+  if (cfg.get_config().exists(common_key + ".fake_cache"))
+    readFakeCacheInfo(cfg, common_key + ".fake_cache", params);
+}
+
 void parseCachestrings(const libconfig::Setting& caches, std::set<std::string>& cache_set)
 {
   int num = caches.getLength();
@@ -814,6 +836,8 @@ void DatabaseDriverInfo::readCacheConnectionInfo(Spine::ConfigBase& cfg,
                                                   const std::string& name,
                                                   CacheInfoItem& cii)
 {
+  if (boost::algorithm::starts_with(name, "memory_"))
+    readMemoryCacheInfo(cfg, name, cii.params);
   if (boost::algorithm::starts_with(name, "spatialite_"))
   {
     readSpatiaLiteCommonInfo(cfg, name, cii.params);

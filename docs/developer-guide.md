@@ -83,6 +83,7 @@ Engine (pure virtual API)              DisabledEngine (empty answers when not co
                  └─ DummyDatabaseDriver
                  each with ObservationCacheAdmin* → caches:
                       SpatiaLiteCache / PostgreSQLCache (disk)
+                      MemoryCache (memory with snapshots on disk)
                       ObservationMemoryCache, FlashMemoryCache (memory)
                       DummyCache, ObservationCacheProxy
 ```
@@ -199,6 +200,26 @@ engine's `init()`, and so every plugin waiting in `getEngine()`, waits with it.
 prepared test cache. A cache file that is read-only while updates are enabled is
 refused at start. "Fake cache" settings let a cache emulate data periods for
 tests.
+
+**`MemoryCache`** (cache name prefix `memory_`) is an alternative to the SpatiaLite cache which
+has no database: all data is in memory, and is saved to snapshot files. It supports
+`observation_data` and `weather_data_qc` (`ObservationChunkCache`, queries in
+`ObservationChunkQuery`) and lightning (`FlashChunkCache`). They share these parts:
+
+* `ChunkStore` holds sorted rows in immutable chunks, one for each partition and time bucket
+  (station and 3 hours, or 24 hours of all lightning). An update makes new versions of the chunks
+  it changes, and publishes them all with one atomic pointer swap, so queries never wait and see
+  either all or none of an update. The store knows from which modification time the next update must continue (the *mark*),
+  and which buckets are *missing* because their file was damaged.
+* `ChunkSnapshot` saves the changed buckets, one file for each, at most every `snapshotInterval`
+  seconds and at shutdown. The files are written to temporary files, synced and renamed, and the
+  manifest with the mark is written last. `PersistentStore` combines a store and its snapshots.
+  If the server crashes, the manifest at worst promises too little, and some changes are read again from the database. The files are read to memory,
+  never memory mapped. If a file is damaged, the cache reports no latest modification time, which
+  makes the next update read the whole cache duration, and until then requests for the missing
+  buckets go to the database.
+* `ComparisonCache` runs a memory cache next to another cache to validate it (setting
+  `compareWith`). `ObservationCacheFactory` creates it instead of giving the table to either one.
 
 The **memory caches** (`ObservationMemoryCache`, `FlashMemoryCache`) sit in front of the
 disk cache for the most recent hours. The **station resolution caches** are shared by all

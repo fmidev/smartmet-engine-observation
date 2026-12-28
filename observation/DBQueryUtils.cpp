@@ -1114,7 +1114,82 @@ void processObservationGroup(std::vector<const LocationDataItem *>::const_iterat
     emitSpecialParam(sp, ldt, group_data, procParams, args, settings, station, resultVector);
 }
 
+
+// Adds the measurand IDs that a special computed parameter (windcompass, feelslike, etc.)
+// depends on to param_set.
+void collectSpecialParamDependencies(const std::string &name,
+                                     const std::string &stationtype,
+                                     const ParameterMapPtr &paramMap,
+                                     std::set<std::string> &param_set)
+{
+  if (boost::algorithm::starts_with(name, "windcompass"))
+  {
+    param_set.insert(paramMap->getParameter("winddirection", stationtype));
+  }
+  else if (name == "feelslike")
+  {
+    param_set.insert(paramMap->getParameter("windspeedms", stationtype));
+    param_set.insert(paramMap->getParameter("relativehumidity", stationtype));
+  }
+  else if (name == "smartsymbol" || name == "smartsymboltext")
+  {
+    param_set.insert(paramMap->getParameter("wawa", stationtype));
+    param_set.insert(paramMap->getParameter("totalcloudcover", stationtype));
+    param_set.insert(paramMap->getParameter("temperature", stationtype));
+  }
+  else if (name == "roadww" || name == "roadwawa")
+  {
+    for (const char *pname : {"prclst", "prst2"})
+    {
+      const auto dbname = paramMap->getParameter(pname, stationtype);
+      if (!dbname.empty())
+        param_set.insert(dbname);
+    }
+  }
+  else if (name == "cloudceiling" || name == "cloudceilingft" || name == "cloudceilinghft")
+  {
+    param_set.insert(paramMap->getParameter("cla1_pt1m_acc", stationtype));
+    param_set.insert(paramMap->getParameter("cla2_pt1m_acc", stationtype));
+    param_set.insert(paramMap->getParameter("cla3_pt1m_acc", stationtype));
+    param_set.insert(paramMap->getParameter("cla4_pt1m_acc", stationtype));
+    param_set.insert(paramMap->getParameter("cla5_pt1m_acc", stationtype));
+    param_set.insert(paramMap->getParameter("clhb1_pt1m_instant", stationtype));
+    param_set.insert(paramMap->getParameter("clhb2_pt1m_instant", stationtype));
+    param_set.insert(paramMap->getParameter("clhb3_pt1m_instant", stationtype));
+    param_set.insert(paramMap->getParameter("clhb4_pt1m_instant", stationtype));
+    param_set.insert(paramMap->getParameter("clh5_pt1m_instant", stationtype));
+  }
+}
 }  // namespace
+
+// Names of the weather_data_qc measurands the request needs. Unknown parameters are skipped.
+std::set<std::string> DBQueryUtils::getWeatherDataQCParameterNames(
+    const Settings &settings, const std::string &stationtype) const
+{
+  std::set<std::string> ret;
+  for (const Spine::Parameter &p : settings.parameters)
+  {
+    std::string name = p.name();
+    Fmi::ascii_tolower(name);
+    if (!not_special(p))
+    {
+      collectSpecialParamDependencies(name, stationtype, itsParameterMap, ret);
+      continue;
+    }
+
+    // Data quality fields (qc_*) are looked up by the name of their parameter
+    removePrefix(name, "qc_");
+    const auto nameInDatabase =
+        itsParameterMap->getParameter(parseParameterName(name), stationtype);
+    if (!nameInDatabase.empty())
+    {
+      auto measurand = parseParameterName(nameInDatabase);
+      Fmi::ascii_toupper(measurand);
+      ret.insert(measurand);
+    }
+  }
+  return ret;
+}
 
 void DBQueryUtils::addDependentMeasurandIds(QueryMapping &ret,
                                             const std::string &name,

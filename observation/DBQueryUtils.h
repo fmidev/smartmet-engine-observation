@@ -94,6 +94,9 @@ class DBQueryUtils
       const Fmi::TimeZones &timezones,
       bool isWeatherDataQCTable = false) const;
 
+  std::set<std::string> getWeatherDataQCParameterNames(const Settings &settings,
+                                                       const std::string &stationtype) const;
+
   static std::string getSensorQueryCondition(
       const std::map<int, std::set<int>> &sensorNumberToMeasurandIds);
 

@@ -151,6 +151,21 @@ int to_epoch(const Fmi::DateTime &pt)
   return ret;
 }
 
+// A location is valid until the next one of the station. If the next one arrives late, the
+// earlier location is not read again with its new end time, since it ends before the period which
+// is read. Without this it would remain valid.
+void endMovingLocations(sqlite3pp::database &db)
+{
+  const std::string next_sdate =
+      "(SELECT MIN(m.sdate) FROM moving_locations m WHERE "
+      "m.station_id = moving_locations.station_id AND m.sdate > moving_locations.sdate)";
+  sqlite3pp::command cmd(db,
+                         ("UPDATE moving_locations SET edate = " + next_sdate +
+                          " - 1 WHERE edate >= " + next_sdate)
+                             .c_str());
+  check_sqlite_result(cmd.execute(), db.error_msg());
+}
+
 }  // namespace
 
 namespace SmartMet
@@ -2413,6 +2428,7 @@ std::size_t SpatiaLite::fillMovingLocationsCache(const MovingLocationItems &cach
             execute(cmd);
             cmd.reset();
           }
+          endMovingLocations(itsDB);
           commit(xct);
           // lock is released
         }

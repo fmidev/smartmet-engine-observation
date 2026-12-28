@@ -243,8 +243,9 @@ database_driver_info:
 * `tables` lists the tables the driver serves. `table:N` limits it to the data of the
   last `N` days.
 * `caches` lists the caches the driver owns and fills, as `cache-name:table,table,...`.
-  The names of the caches end with `_cache`, and their prefix (`spatialite_` or
-  `postgresql_`) selects the implementation.
+  The names of the caches end with `_cache`, and their prefix (`spatialite_`,
+  `postgresql_` or `memory_`) selects the implementation. The tables may be divided between
+  several caches, but list each table only once (except for a comparison, see below).
 * `active = false` skips the driver.
 
 See the [developer guide](developer-guide.md#5-database-drivers-and-table-routing) for how
@@ -372,6 +373,72 @@ The other insert cache sizes (`movingLocationsInsertCacheSize`,
 `tapsiQcInsertCacheSize`, `magnetometerInsertCacheSize`) are optional, as is `quiet`. A
 `fake_cache` group may define fixed data periods per table (`observation_data`,
 `weather_data_qc`, `flash_data`) for tests.
+
+A memory cache keeps all its data in memory in a compact form, and saves it regularly to
+snapshot files so that only the latest changes are read from the database after a restart. It
+is an alternative to the SpatiaLite cache for the tables `observation_data`, `weather_data_qc`
+and `flash_data`; other tables are refused at start. The tables can be moved one at a time in
+the `caches` of the driver, for example lightning:
+
+```text
+caches = ["spatialite_common_cache:observation_data,weather_data_qc", "memory_common_cache:flash_data"];
+```
+
+All its settings are optional:
+
+```text
+connect_info:
+{
+	memory_common_cache:
+	{
+		snapshotDirectory = "/var/smartmet/observation/memory-cache";	// created if necessary
+	};
+};
+common_info:
+{
+	memory_common_cache:
+	{
+		snapshotInterval = 300;	// shortest time between snapshots in seconds, 0 = after every update
+		quiet            = false;
+	};
+};
+```
+
+* Without `snapshotDirectory` there are no snapshots, and the whole cache duration is read from
+  the database at every start.
+* The caches are as long as `finCacheDuration`, `extCacheDuration` and `flashCacheDuration`. The
+  settings `finMemoryCacheDuration`, `extMemoryCacheDuration` and `flashMemoryCacheDuration`
+  have no effect on the tables of a memory cache, since everything is in memory. An observation
+  takes 32 bytes and a stroke 112 bytes. At FMI one week takes about 1.1 GB for
+  `observation_data` and 1.8 GB for `weather_data_qc`, and a year of lightning 0.2 GB.
+* If a cache duration is made longer, the older data is not read from the database: the cache
+  grows as new data arrives. To read it at once, remove the directory of the table from
+  `snapshotDirectory` while the server is stopped.
+* Requests for the producers `icebuoy` and `copernicus` are answered from the database: their
+  stations move, and most of the locations arrive days after the observations.
+* Only one server process can use a snapshot directory. Another one started with the same
+  directory logs this, reads everything from the database, and starts saving when the directory
+  becomes free.
+* A damaged snapshot is not used: a damaged file is noticed from its checksum, and the data is
+  read again from the database.
+* `compareWith` validates the memory cache in a running server. List the table in both caches, and
+  name the other one:
+
+  ```text
+  caches = ["spatialite_common_cache:observation_data,weather_data_qc,flash_data", "memory_common_cache:flash_data"];
+  ...
+  memory_common_cache: { compareWith = "spatialite_common_cache"; };
+  ```
+
+  The other cache still answers all requests, and both are updated with the same data. Each request
+  is repeated with the memory cache, and differences are logged with the request, at most one every
+  10 seconds. A summary with the average times is logged once an hour. Requests during which the
+  caches were updated are not compared. Radius searches of lightning may differ at the edge of the
+  circle, since SpatiaLite calculates the distances differently. This is meant for development and
+  test servers: every request is made twice, and both caches use memory and disk.
+* To go back to SpatiaLite, restore the `caches` setting. Do that before installing an engine
+  version older than the memory cache, since the older ones would leave the table without a
+  cache.
 
 `locationCacheSize` is ignored. Older engine versions require it in a SpatiaLite cache, so
 keep it in configurations that older engines may also read.

@@ -234,6 +234,19 @@
         }
       }
     },
+    "memoryConnect": {
+      "type": "group",
+      "doc": "Snapshot files of a memory cache.",
+      "settings": {
+        "snapshotDirectory": {
+          "type": "string",
+          "format": "path",
+          "pathBase": "absolute",
+          "default": "",
+          "doc": "Directory of the snapshots, created if necessary. Without it everything is read from the database at every start."
+        }
+      }
+    },
     "oracleConnect": {
       "type": "group",
       "doc": "Oracle connection, read by the delfoi Oracle driver (dbDriverFile).",
@@ -344,6 +357,11 @@
               "doc": "Unacknowledged keepalive probes before the connection is dead; 0 = libpq default."
             },
             "spatialiteFile": {
+              "type": "string",
+              "format": "path",
+              "pathBase": "absolute"
+            },
+            "snapshotDirectory": {
               "type": "string",
               "format": "path",
               "pathBase": "absolute"
@@ -739,6 +757,41 @@
         }
       }
     },
+    "memoryCacheCommon": {
+      "type": "group",
+      "doc": "Settings of a memory cache (memory_*_cache). It supports the tables observation_data, weather_data_qc and flash_data.",
+      "settings": {
+        "quiet": {
+          "type": "bool",
+          "defaultDoc": "the top level quiet, or false"
+        },
+        "snapshotInterval": {
+          "$ref": "seconds",
+          "default": 300,
+          "doc": "Shortest time between the snapshots; 0 = after every update."
+        },
+        "compareWith": {
+          "type": "string",
+          "default": "",
+          "doc": "Validation: the name of another cache with the same tables. It answers the requests, and the differences are logged."
+        },
+        "fake_cache": {
+          "type": "group",
+          "doc": "Fixed data periods for tests.",
+          "settings": {
+            "observation_data": {
+              "$ref": "fakeCachePeriods"
+            },
+            "weather_data_qc": {
+              "$ref": "fakeCachePeriods"
+            },
+            "flash_data": {
+              "$ref": "fakeCachePeriods"
+            }
+          }
+        }
+      }
+    },
     "fakeCachePeriods": {
       "type": "list",
       "items": {
@@ -848,6 +901,12 @@
       "settings": {
         "quiet": {
           "type": "bool"
+        },
+        "snapshotInterval": {
+          "$ref": "seconds"
+        },
+        "compareWith": {
+          "type": "string"
         },
         "poolSize": {
           "type": "int",
@@ -1225,13 +1284,16 @@
               },
               "spatialite_common_cache": {
                 "$ref": "spatialiteConnect"
+              },
+              "memory_common_cache": {
+                "$ref": "memoryConnect"
               }
             },
             "map": {
               "node": {
                 "$ref": "anyConnect"
               },
-              "keyPattern": "^(postgresql|spatialite|oracle)_"
+              "keyPattern": "^(postgresql|spatialite|oracle|memory)_"
             }
           },
           "common_info": {
@@ -1260,13 +1322,16 @@
               },
               "spatialite_common_cache": {
                 "$ref": "spatialiteCacheCommon"
+              },
+              "memory_common_cache": {
+                "$ref": "memoryCacheCommon"
               }
             },
             "map": {
               "node": {
                 "$ref": "anyCommon"
               },
-              "keyPattern": "^(postgresql|spatialite|oracle)_"
+              "keyPattern": "^(postgresql|spatialite|oracle|memory)_"
             }
           }
         }

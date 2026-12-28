@@ -770,6 +770,24 @@ const Spine::Station& StationInfo::getStation(unsigned int fmisid,
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Get the versions of a station for different time periods
+ */
+// ----------------------------------------------------------------------
+
+std::vector<const Spine::Station*> StationInfo::getStationVersions(
+    unsigned int fmisid, const std::set<std::string>& groups) const
+{
+  std::vector<const Spine::Station*> ret;
+  const auto pos = fmisidstations.find(fmisid);
+  if (pos != fmisidstations.end())
+    for (const auto id : pos->second)
+      if (groupok(stations.at(id), groups))
+        ret.push_back(&stations.at(id));
+  return ret;
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Return true if the given station is known and belongs to at least one of the given groups
  */
 // ----------------------------------------------------------------------

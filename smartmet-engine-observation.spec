@@ -4,7 +4,7 @@
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
 Version: 26.12.28
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: MIT
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-observation
@@ -181,6 +181,11 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Mon Dec 28 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.28-2.fmi
+- New optional memory cache (cache name prefix memory_) with disk snapshots as an alternative to the SpatiaLite cache for observation_data, weather_data_qc and flash_data
+- New setting compareWith validates a memory cache by comparing its answers to those of another cache
+- The SpatiaLite cache ends the previous location of a moving station also when the next one arrives late
+
 * Mon Dec 28 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.28-1.fmi
 - The default sensor flag is read from PostgreSQL, and for moving stations from the SpatiaLite cache
 - The open ended location of a moving station is removed from the cache once the station moves on

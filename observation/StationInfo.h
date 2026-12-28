@@ -155,6 +155,11 @@ class StationInfo
                                    const std::set<std::string>& groups,
                                    const Fmi::DateTime& t) const;
 
+  // The versions of the station in the groups, in the order getStation searches them. The pointers
+  // are valid as long as this object.
+  std::vector<const Spine::Station*> getStationVersions(unsigned int fmisid,
+                                                        const std::set<std::string>& groups) const;
+
   bool belongsToGroup(unsigned int fmisid, const std::set<std::string>& groups) const;
 
   Spine::TaggedFMISIDList translateWMOToFMISID(const std::vector<int>& wmos,
