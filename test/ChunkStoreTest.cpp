@@ -693,6 +693,7 @@ void test_threads()
                          n++;
                        });
             errors += (values.size() != 1 || n != 30);
+            errors += (store.size() != 30 || store.chunks() != 30 || !store.missing().empty());
             reads++;
           }
         });

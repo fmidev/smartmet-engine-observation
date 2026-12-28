@@ -178,7 +178,8 @@ class ChunkStore
   std::vector<std::pair<std::uint32_t, std::uint32_t>> missing() const
   {
     std::vector<std::pair<std::uint32_t, std::uint32_t>> ret;
-    for (const auto bucket : state()->missing)
+    const auto current = state();  // not in the loop, which would not keep it alive
+    for (const auto bucket : current->missing)
       ret.push_back(interval(bucket));
     return ret;
   }
@@ -235,7 +236,8 @@ class ChunkStore
   std::size_t size() const
   {
     std::size_t n = 0;
-    for (const auto& partition : state()->partitions)
+    const auto current = state();
+    for (const auto& partition : current->partitions)
       for (const auto& chunk : *partition.second)
         n += chunk->rows.size();
     return n;
@@ -244,7 +246,8 @@ class ChunkStore
   std::size_t chunks() const
   {
     std::size_t n = 0;
-    for (const auto& partition : state()->partitions)
+    const auto current = state();
+    for (const auto& partition : current->partitions)
       n += partition.second->size();
     return n;
   }
