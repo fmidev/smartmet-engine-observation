@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-engine-%{DIRNAME}
 Summary: SmartMet Observation Engine
 Name: %{SPECNAME}
-Version: 26.12.26
+Version: 26.12.28
 Release: 1%{?dist}.fmi
 License: MIT
 Group: SmartMet/Engines
@@ -181,6 +181,14 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}
 
 %changelog
+* Mon Dec 28 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.28-1.fmi
+- The default sensor flag is read from PostgreSQL, and for moving stations from the SpatiaLite cache
+- The open ended location of a moving station is removed from the cache once the station moves on
+- Observations updated to missing are removed from the memory cache
+- Fixed data races in the weather data QC cache interval and the shared producer metadata
+- The sensors of FMI producers are listed
+- Fixed the ordering of IoT stations
+
 * Sat Dec 26 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.26-1.fmi
 - The flash memory cache no longer drops strokes which have the same flash_id as the previous stroke
 
