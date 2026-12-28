@@ -23,6 +23,9 @@ namespace Observation
 // requests. Both caches are updated with the same data, the requests are repeated with the
 // candidate, and the differences are logged. Works for the tables supported by MemoryCache.
 //
+// The candidate must not disturb the reference. If updating the candidate fails, it may lack data
+// and is not used any more before the next restart.
+//
 // The name of this cache is the name of the reference.
 
 class ComparisonCache : public DummyCache
@@ -101,6 +104,7 @@ class ComparisonCache : public DummyCache
     std::size_t skipped = 0;      // the caches were updated during the request
     double reference_ms = 0;      // total times of the compared requests
     double candidate_ms = 0;
+    bool candidate_failed = false;  // an update failed, there are no more comparisons
   };
   Statistics statistics() const;
 
@@ -130,6 +134,13 @@ class ComparisonCache : public DummyCache
                double reference_ms,
                const std::function<bool()>& available,
                const std::function<std::string()>& difference) const;
+  // Run the operation for the reference and then for the candidate
+  using Operation = std::function<std::size_t(ObservationCache&)>;
+  std::size_t updateBoth(const Operation& operation) const;
+  using TimeGetter = std::function<Fmi::DateTime(const ObservationCache&)>;
+  Fmi::DateTime earlierTime(const TimeGetter& getter) const;
+  void candidateFailed(const std::string& reason) const;
+
   // The number of updates so far, or nothing during an update
   std::optional<std::uint64_t> updateCount() const;
 
@@ -142,6 +153,8 @@ class ComparisonCache : public DummyCache
   // There are several update threads
   mutable std::atomic<std::uint64_t> itsStartedUpdates{0};
   mutable std::atomic<std::uint64_t> itsFinishedUpdates{0};
+
+  mutable std::atomic<bool> itsCandidateFailed{false};
 
   mutable std::mutex itsMutex;  // for the rest
   mutable Statistics itsStatistics;

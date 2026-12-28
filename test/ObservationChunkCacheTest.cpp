@@ -16,6 +16,7 @@
 #include <catch2/catch.hpp>
 #include <spine/ConfigBase.h>
 #include <timeseries/TimeSeriesInclude.h>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -26,6 +27,7 @@
 #include <memory>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <tuple>
@@ -184,7 +186,8 @@ DataItem make_item(std::mt19937& rng, int fmisid, int measurand)
   item.fmisid = fmisid;
   item.measurand_id = measurand;
   item.data_time = now() - Fmi::Minutes(10 * static_cast<int>(rng() % (6 * 100)));
-  item.modified_last = item.data_time + Fmi::Minutes(5);
+  // The tests correct these later, but not in the future
+  item.modified_last = std::min(item.data_time + Fmi::Minutes(5), now() - Fmi::Seconds(2));
   if (rng() % 20 != 0)
     item.data_value = static_cast<int>(rng() % 1000) / 10.0;
   item.sensor_no = 1 + (rng() % 5 == 0 ? rng() % 3 : 0);
@@ -430,7 +433,7 @@ TEST_CASE("The results are the same as from SpatiaLite")
     for (std::size_t i = 0; i < items->size(); i += 7)
     {
       auto& item = (*items)[i];
-      item.modified_last = now() + Fmi::Minutes(10);  // later than any original
+      item.modified_last = now() - Fmi::Seconds(1);  // later than any original
       if (i % 2 == 0)
         item.data_value = 9999;
       else
@@ -443,7 +446,7 @@ TEST_CASE("The results are the same as from SpatiaLite")
   auto new_ext = make_ext(caches, 2000, 5);
   for (auto* items : {&new_fin, &new_ext})
     for (auto& item : *items)
-      item.modified_last = now() + Fmi::Minutes(11);
+      item.modified_last = now();
   fill(new_fin, new_ext);
   REQUIRE(compare(caches, 600, 6) > 10000);
 
@@ -454,8 +457,7 @@ TEST_CASE("The results are the same as from SpatiaLite")
     REQUIRE(
         caches.memory->getLatestDataUpdateTime("observation_data", now() - week, producers, "") ==
         caches.sqlite->getLatestDataUpdateTime("observation_data", now() - week, producers, ""));
-  REQUIRE(caches.memory->getLatestDataUpdateTime("weather_data_qc", now() - week, "", "") ==
-          now() + Fmi::Minutes(11));
+  REQUIRE(caches.memory->getLatestDataUpdateTime("weather_data_qc", now() - week, "", "") == now());
 }
 
 // The latest location has no end time until the station moves
@@ -676,6 +678,191 @@ TEST_CASE("Bad values do not stop the updates")
   items[3].data_quality = 100000;
   items[9].sensor_no = -40000;
   REQUIRE(caches.memory->fillDataCache(items) == 8);
+}
+
+TEST_CASE("The cache recovers from a clock which has been ahead")
+{
+  TempDir dir;
+  const auto fin = make_fin(1000, 1);
+  auto settings = make_settings("fmi", fin_stations, now() - Fmi::Hours(100), now());
+  settings.parameters = {parameter("temperature")};
+  const auto ahead = Fmi::Hours(-1000);  // cleaning with the clock ahead
+  const auto require_recovery = [&](ObservationCache& cache)
+  {
+    REQUIRE(cache.getLatestObservationModifiedTime().is_not_a_date_time());  // read everything
+    REQUIRE(!cache.dataAvailableInCache(settings));
+    cache.fillDataCache(fin);
+    cache.cleanDataCache(week, hour);
+    REQUIRE(cache.dataAvailableInCache(settings));
+    REQUIRE(!plain_query(cache, settings)->front().empty());
+  };
+  {
+    const Caches caches(dir.path, false);
+    auto& cache = *caches.memory;
+    cache.fillDataCache(fin);
+    cache.cleanDataCache(week, hour);
+    REQUIRE(cache.dataAvailableInCache(settings));
+
+    // Without a restart
+    cache.cleanDataCache(ahead, ahead);
+    REQUIRE(!cache.dataAvailableInCache(settings));
+    cache.cleanDataCache(week, hour);
+    require_recovery(cache);
+
+    // The wrong start time is saved in the snapshot
+    cache.cleanDataCache(ahead, ahead);
+  }
+  {
+    const Caches caches(dir.path, false);
+    require_recovery(*caches.memory);
+  }
+  const Caches caches(dir.path, false);
+  REQUIRE(caches.memory->dataAvailableInCache(settings));
+  REQUIRE(!plain_query(*caches.memory, settings)->front().empty());
+}
+
+TEST_CASE("Modification times in the future do not hide later changes")
+{
+  TempDir dir;
+  auto items = make_fin(100, 1);
+  for (auto& item : items)
+    item.producer_id = 1;
+  items[5].modified_last = now() + Fmi::Hours(1000);
+  const auto clock = []() { return Fmi::SecondClock::universal_time(); };
+  Fmi::DateTime saved;
+  {
+    const Caches caches(dir.path, false);
+    caches.memory->fillDataCache(items);
+    caches.memory->cleanDataCache(week, hour);
+    saved = caches.memory->getLatestObservationModifiedTime();
+    REQUIRE(saved >= now());
+    REQUIRE(saved <= clock());
+    const auto updated =
+        caches.memory->getLatestDataUpdateTime("observation_data", now() - week, "1", "");
+    REQUIRE(updated >= now());
+    REQUIRE(updated <= clock());
+  }
+  const Caches caches(dir.path, false);
+  REQUIRE(caches.memory->getLatestObservationModifiedTime() == saved);
+  REQUIRE(caches.memory->getLatestDataUpdateTime("observation_data", now() - week, "1", "") <=
+          clock());
+}
+
+TEST_CASE("A mark in the future is limited when the snapshot is restored")
+{
+  TempDir dir;
+  const auto time = store_time_now();
+  PackedObservation row{};
+  row.data_time = time - 1000;
+  row.modified_last = time - 900;
+  {
+    ObservationStore store(3 * 3600);
+    ChunkSnapshot<ObservationTraits> snapshot(dir.path);
+    store.clean(time - 100000);
+    store.fill({{1, row}}, time + 100000);
+    snapshot.save(store);
+  }
+  PersistentStore<ObservationTraits> store(3 * 3600, "test");
+  store.openSnapshot(dir.path, true);
+  REQUIRE(store.size() == 1);
+  REQUIRE(*store.state()->mark >= time);
+  REQUIRE(*store.state()->mark <= store_time_now());
+}
+
+TEST_CASE("Removing a value is an update of the producer")
+{
+  TempDir dir;
+  const Caches caches(dir.path, false);
+  std::mt19937 rng(1);
+  auto item = make_item(rng, 101004, 1);
+  item.producer_id = 1;
+  item.data_value = 5;
+  item.data_time = now() - Fmi::Hours(5);
+  item.modified_last = now() - Fmi::Hours(4);
+  const auto updated = [&]()
+  { return caches.memory->getLatestDataUpdateTime("observation_data", now() - week, "1", ""); };
+  caches.memory->fillDataCache({item});
+  REQUIRE(updated() == item.modified_last);
+  item.data_value = removed_value;
+  item.modified_last = now() - Fmi::Hours(3);
+  REQUIRE(caches.memory->fillDataCache({item}) == 1);
+  REQUIRE(updated() == item.modified_last);
+}
+
+namespace
+{
+// Fails when requested, for the comparison mode
+class FailingCache : public MemoryCache
+{
+ public:
+  using MemoryCache::MemoryCache;
+  std::size_t fillDataCache(const DataItems& items) const override
+  {
+    ++fills;
+    if (fail)
+      throw std::runtime_error("failing on purpose");
+    return MemoryCache::fillDataCache(items);
+  }
+  void cleanDataCache(const Fmi::TimeDuration& keep,
+                      const Fmi::TimeDuration& keep_memory) const override
+  {
+    if (fail)
+      throw std::runtime_error("failing on purpose");
+    MemoryCache::cleanDataCache(keep, keep_memory);
+  }
+  mutable int fills = 0;
+  bool fail = false;
+};
+}  // namespace
+
+TEST_CASE("A failing cache does not disturb the one it is compared with")
+{
+  TempDir dir;
+  const Caches caches(dir.path);
+  auto settings = make_settings("fmi", fin_stations, now() - Fmi::Hours(100), now());
+  settings.parameters = {parameter("temperature")};
+  const auto first = make_fin(100, 1);
+  const auto second = make_fin(5000, 2);
+
+  for (const bool fail_in_fill : {true, false})
+  {
+    const auto candidate = std::make_shared<FailingCache>("memory_test_cache", caches.params);
+    const ComparisonCache comparison(caches.sqlite, candidate, caches.params);
+    comparison.fillDataCache(first);
+    comparison.cleanDataCache(week, hour);
+    REQUIRE(candidate->fills == 1);
+    REQUIRE(!comparison.statistics().candidate_failed);
+
+    candidate->fail = true;
+    if (fail_in_fill)
+    {
+      REQUIRE_NOTHROW(comparison.fillDataCache(second));
+      REQUIRE(caches.sqlite->getLatestObservationModifiedTime() ==
+              comparison.getLatestObservationModifiedTime());
+    }
+    else
+      REQUIRE_NOTHROW(comparison.cleanDataCache(week, hour));
+    REQUIRE(comparison.statistics().candidate_failed);
+
+    // It is left out also after it works again, since it misses an update
+    candidate->fail = false;
+    const auto fills = candidate->fills;
+    comparison.fillDataCache(second);
+    REQUIRE(candidate->fills == fills);
+    REQUIRE(comparison.getLatestObservationModifiedTime() ==
+            caches.sqlite->getLatestObservationModifiedTime());
+  }
+
+  // The reference got everything, and answers without comparing
+  const auto candidate = std::make_shared<FailingCache>("memory_test_cache", caches.params);
+  ComparisonCache comparison(caches.sqlite, candidate, caches.params);
+  candidate->fail = true;
+  comparison.fillDataCache(second);
+  const auto expected = plain_query(*caches.sqlite, settings);
+  REQUIRE(!expected->front().empty());
+  REQUIRE(result_difference(expected, plain_query(comparison, settings)) == "");
+  const auto s = comparison.statistics();
+  REQUIRE(s.compared + s.different + s.unavailable + s.skipped == 0);
 }
 
 TEST_CASE("Comparison mode")

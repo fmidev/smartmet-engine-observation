@@ -100,8 +100,8 @@ class ChunkStore
   // unread changes elsewhere, and must not advance the mark.
 
   //
-  // The callback is called for each added, replaced and removed version of a row, before the
-  // changes are published.
+  // The callback is called for the old and the new version of each changed row, before the changes
+  // are published. The new version may be one which only tells that the value is removed.
 
   using ChangeCallback = std::function<void(const Row&)>;
 
@@ -406,12 +406,10 @@ class ChunkStore
           callback(*pos);
         ++pos;  // replaced or removed
       }
+      if (callback)
+        callback(row);
       if (!Traits::removed(row))
-      {
-        if (callback)
-          callback(row);
         merged.push_back(row);
-      }
     }
     merged.insert(merged.end(), pos, rows.end());
     merged.shrink_to_fit();

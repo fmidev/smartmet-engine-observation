@@ -208,7 +208,8 @@ TS::TimeSeriesVectorPtr ComparisonCache::valuesFromCache(
 TS::TimeSeriesVectorPtr ComparisonCache::compareValues(Settings& settings, const Query& query) const
 {
   // MemoryCache never has the producers with moving stations
-  if (settings.stationtype == ICEBUOY_PRODUCER || settings.stationtype == COPERNICUS_PRODUCER)
+  if (itsCandidateFailed || settings.stationtype == ICEBUOY_PRODUCER ||
+      settings.stationtype == COPERNICUS_PRODUCER)
     return query(*itsReference, settings);
 
   Settings copy = settings;  // the query may modify the settings
@@ -264,7 +265,8 @@ void ComparisonCache::compare(const std::string& request,
   const auto candidate_ms = milliseconds(Clock::now() - start);
 
   // The results are comparable only if neither cache was changed meanwhile
-  const bool updated = (!updates || itsStartedUpdates.load() != *updates);
+  const bool updated =
+      (!updates || itsStartedUpdates.load() != *updates || itsCandidateFailed.load());
   {
     std::lock_guard<std::mutex> lock(itsMutex);
     if (updated)
@@ -321,6 +323,12 @@ void ComparisonCache::logSummary() const
     itsSummaryTime = now;
   }
   const auto s = statistics();
+  if (s.candidate_failed)
+    Utils::logMessage(fmt::format("[Observation Engine] {} is not compared with {} before the next "
+                                  "restart, since updating it failed",
+                                  itsCandidate->name(),
+                                  itsReference->name()),
+                      false);
   const auto n = std::max<std::size_t>(s.compared, 1);
   Utils::logMessage(
       fmt::format(
@@ -340,7 +348,64 @@ void ComparisonCache::logSummary() const
 ComparisonCache::Statistics ComparisonCache::statistics() const
 {
   std::lock_guard<std::mutex> lock(itsMutex);
-  return itsStatistics;
+  auto ret = itsStatistics;
+  ret.candidate_failed = itsCandidateFailed;
+  return ret;
+}
+
+void ComparisonCache::candidateFailed(const std::string& reason) const
+{
+  if (itsCandidateFailed.exchange(true))
+    return;
+  Utils::logMessage(fmt::format("[Observation Engine] Updating {} failed, it is not compared with "
+                                "{} before the next restart: {}",
+                                itsCandidate->name(),
+                                itsReference->name(),
+                                reason),
+                    false);
+}
+
+// Errors of the reference are thrown as without the comparison. The candidate then misses the
+// update too, and the next one is read starting from the earlier modification time.
+std::size_t ComparisonCache::updateBoth(const Operation& operation) const
+{
+  const Update update(*this);
+  const auto count = operation(*itsReference);
+  if (itsCandidateFailed)
+    return count;
+  try
+  {
+    operation(*itsCandidate);
+  }
+  catch (const std::exception& e)
+  {
+    candidateFailed(e.what());
+  }
+  catch (...)
+  {
+    candidateFailed("unknown exception");
+  }
+  return count;
+}
+
+Fmi::DateTime ComparisonCache::earlierTime(const TimeGetter& getter) const
+{
+  const auto reference = getter(*itsReference);
+  if (itsCandidateFailed)
+    return reference;
+  try
+  {
+    return earlier(reference, getter(*itsCandidate));
+  }
+  catch (const std::exception& e)
+  {
+    candidateFailed(e.what());
+  }
+  catch (...)
+  {
+    candidateFailed("unknown exception");
+  }
+  return reference;
 }
 
 bool ComparisonCache::dataAvailableInCache(const Settings& settings) const
@@ -362,6 +427,8 @@ FlashCounts ComparisonCache::getFlashCount(const Fmi::DateTime& starttime,
   const auto start = Clock::now();
   const auto a = itsReference->getFlashCount(starttime, endtime, locations);
   const auto time = milliseconds(Clock::now() - start);
+  if (itsCandidateFailed)
+    return a;
   compare(
       fmt::format("flash count {}-{}{}",
                   Fmi::to_iso_string(starttime),
@@ -400,97 +467,95 @@ std::optional<std::uint64_t> ComparisonCache::getFlashGeneration(const Fmi::Date
 
 Fmi::DateTime ComparisonCache::getLatestFlashModifiedTime() const
 {
-  return earlier(itsReference->getLatestFlashModifiedTime(),
-                 itsCandidate->getLatestFlashModifiedTime());
+  return earlierTime([](const ObservationCache& cache)
+                     { return cache.getLatestFlashModifiedTime(); });
 }
 
 Fmi::DateTime ComparisonCache::getLatestFlashTime() const
 {
-  return earlier(itsReference->getLatestFlashTime(), itsCandidate->getLatestFlashTime());
+  return earlierTime([](const ObservationCache& cache) { return cache.getLatestFlashTime(); });
 }
 
 std::size_t ComparisonCache::fillFlashDataCache(const FlashDataItems& flashCacheData) const
 {
-  const Update update(*this);
-  itsCandidate->fillFlashDataCache(flashCacheData);
-  return itsReference->fillFlashDataCache(flashCacheData);
+  return updateBoth([&](ObservationCache& cache)
+                    { return cache.fillFlashDataCache(flashCacheData); });
 }
 
 void ComparisonCache::cleanFlashDataCache(const Fmi::TimeDuration& timetokeep,
                                           const Fmi::TimeDuration& timetokeep_memory) const
 {
-  {
-    const Update update(*this);
-    itsCandidate->cleanFlashDataCache(timetokeep, timetokeep_memory);
-    itsReference->cleanFlashDataCache(timetokeep, timetokeep_memory);
-  }
+  updateBoth(
+      [&](ObservationCache& cache)
+      {
+        cache.cleanFlashDataCache(timetokeep, timetokeep_memory);
+        return std::size_t(0);
+      });
   logSummary();
 }
 
 Fmi::DateTime ComparisonCache::getLatestObservationModifiedTime() const
 {
-  return earlier(itsReference->getLatestObservationModifiedTime(),
-                 itsCandidate->getLatestObservationModifiedTime());
+  return earlierTime([](const ObservationCache& cache)
+                     { return cache.getLatestObservationModifiedTime(); });
 }
 
 Fmi::DateTime ComparisonCache::getLatestObservationTime() const
 {
-  return earlier(itsReference->getLatestObservationTime(),
-                 itsCandidate->getLatestObservationTime());
+  return earlierTime([](const ObservationCache& cache)
+                     { return cache.getLatestObservationTime(); });
 }
 
 std::size_t ComparisonCache::fillDataCache(const DataItems& cacheData) const
 {
-  const Update update(*this);
-  itsCandidate->fillDataCache(cacheData);
-  return itsReference->fillDataCache(cacheData);
+  return updateBoth([&](ObservationCache& cache) { return cache.fillDataCache(cacheData); });
 }
 
 std::size_t ComparisonCache::fillMovingLocationsCache(const MovingLocationItems& cacheData) const
 {
-  const Update update(*this);
-  itsCandidate->fillMovingLocationsCache(cacheData);
-  return itsReference->fillMovingLocationsCache(cacheData);
+  return updateBoth([&](ObservationCache& cache)
+                    { return cache.fillMovingLocationsCache(cacheData); });
 }
 
 void ComparisonCache::cleanDataCache(const Fmi::TimeDuration& timetokeep,
                                      const Fmi::TimeDuration& timetokeep_memory) const
 {
-  {
-    const Update update(*this);
-    itsCandidate->cleanDataCache(timetokeep, timetokeep_memory);
-    itsReference->cleanDataCache(timetokeep, timetokeep_memory);
-  }
+  updateBoth(
+      [&](ObservationCache& cache)
+      {
+        cache.cleanDataCache(timetokeep, timetokeep_memory);
+        return std::size_t(0);
+      });
   logSummary();
 }
 
 Fmi::DateTime ComparisonCache::getLatestWeatherDataQCTime() const
 {
-  return earlier(itsReference->getLatestWeatherDataQCTime(),
-                 itsCandidate->getLatestWeatherDataQCTime());
+  return earlierTime([](const ObservationCache& cache)
+                     { return cache.getLatestWeatherDataQCTime(); });
 }
 
 Fmi::DateTime ComparisonCache::getLatestWeatherDataQCModifiedTime() const
 {
-  return earlier(itsReference->getLatestWeatherDataQCModifiedTime(),
-                 itsCandidate->getLatestWeatherDataQCModifiedTime());
+  return earlierTime([](const ObservationCache& cache)
+                     { return cache.getLatestWeatherDataQCModifiedTime(); });
 }
 
 std::size_t ComparisonCache::fillWeatherDataQCCache(const DataItems& cacheData) const
 {
-  const Update update(*this);
-  itsCandidate->fillWeatherDataQCCache(cacheData);
-  return itsReference->fillWeatherDataQCCache(cacheData);
+  return updateBoth([&](ObservationCache& cache)
+                    { return cache.fillWeatherDataQCCache(cacheData); });
 }
 
 void ComparisonCache::cleanWeatherDataQCCache(const Fmi::TimeDuration& timetokeep,
                                               const Fmi::TimeDuration& timetokeep_memory) const
 {
-  {
-    const Update update(*this);
-    itsCandidate->cleanWeatherDataQCCache(timetokeep, timetokeep_memory);
-    itsReference->cleanWeatherDataQCCache(timetokeep, timetokeep_memory);
-  }
+  updateBoth(
+      [&](ObservationCache& cache)
+      {
+        cache.cleanWeatherDataQCCache(timetokeep, timetokeep_memory);
+        return std::size_t(0);
+      });
   logSummary();
 }
 

@@ -791,5 +791,7 @@ TEST_CASE("The callback gets the old and new versions of the changed rows")
   row.value = missing_value;
   row.modified_last = 22;
   store.fill({{1, row}}, 22, changed);
-  VERIFY(values == std::vector<double>{5, 5, 6, 6});
+  VERIFY(values == std::vector<double>{5, 5, 6, 6, missing_value});
+  store.fill({{1, row}}, 22, changed);  // already removed
+  VERIFY(values.size() == 5);
 }

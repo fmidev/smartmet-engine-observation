@@ -66,9 +66,11 @@ void ObservationChunkCache::openSnapshot(const std::string& directory, bool quie
 
 void ObservationChunkCache::addModifiedTimes(const ModifiedTimes& times)
 {
+  // A time in the future would hide all later changes of the producer
+  const auto now = store_time_now();
   std::lock_guard<std::mutex> lock(itsModifiedMutex);
   for (const auto& item : times)
-    add_time(itsModifiedTimes, item.first, item.second);
+    add_time(itsModifiedTimes, item.first, std::min(item.second, now));
 }
 
 std::size_t ObservationChunkCache::fill(const DataItems& items)

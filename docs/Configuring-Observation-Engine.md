@@ -421,6 +421,8 @@ common_info:
   becomes free.
 * A damaged snapshot is not used: a damaged file is noticed from its checksum, and the data is
   read again from the database.
+* If the system clock has been ahead, and the cache was then cleaned too far, the cache logs this,
+  starts empty and reads everything from the database again.
 * `compareWith` validates the memory cache in a running server. List the table in both caches, and
   name the other one:
 
@@ -435,7 +437,9 @@ common_info:
   10 seconds. A summary with the average times is logged once an hour. Requests during which the
   caches were updated are not compared. Radius searches of lightning may differ at the edge of the
   circle, since SpatiaLite calculates the distances differently. This is meant for development and
-  test servers: every request is made twice, and both caches use memory and disk.
+  test servers: every request is made twice, and both caches use memory and disk. If updating the
+  memory cache fails, the error is logged, and the comparison stops until the server is restarted.
+  The other cache is not affected.
 * To go back to SpatiaLite, restore the `caches` setting. Do that before installing an engine
   version older than the memory cache, since the older ones would leave the table without a
   cache.

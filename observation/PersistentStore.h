@@ -15,9 +15,11 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace SmartMet
 {
@@ -37,6 +39,11 @@ inline std::uint32_t to_store_time(const Fmi::DateTime& t)
     return 0;
   const auto seconds = (t - epoch).total_seconds();
   return static_cast<std::uint32_t>(std::min<std::int64_t>(seconds, max_store_time));
+}
+
+inline std::uint32_t store_time_now()
+{
+  return to_store_time(Fmi::SecondClock::universal_time());
 }
 
 inline Fmi::DateTime from_store_time(std::uint32_t seconds)
@@ -74,6 +81,8 @@ class PersistentStore : public ChunkStore<Traits>
       const auto result = itsSnapshot->restore(*this);
       for (const auto& problem : result.problems)
         log(problem, quiet);
+      checkStartTime();
+      limitMark();
       log("restored " + Fmi::to_string(this->size()) + " rows from " + directory, quiet);
     }
     catch (...)
@@ -81,6 +90,23 @@ class PersistentStore : public ChunkStore<Traits>
       throw Fmi::Exception::Trace(BCP, "Opening the cache snapshot failed!")
           .addParameter("Directory", directory);
     }
+  }
+
+  // A modification time in the future does not advance the mark past the present time. Otherwise
+  // one bad row would hide the changes made while the server is down.
+  typename Store::FillStats fill(std::vector<typename Store::Item> items,
+                                 std::optional<std::uint32_t> mark = {},
+                                 const typename Store::ChangeCallback& changed = {})
+  {
+    if (mark)
+      mark = std::min(*mark, store_time_now());
+    return Store::fill(std::move(items), mark, changed);
+  }
+
+  void clean(std::uint32_t limit)
+  {
+    checkStartTime();
+    Store::clean(limit);
   }
 
   // Save the changes since the previous save. Failures are only logged: the previous snapshot is
@@ -168,6 +194,34 @@ class PersistentStore : public ChunkStore<Traits>
   }
 
  private:
+  // The start time is in the future only if the clock was ahead during an earlier cleaning. That
+  // removed all data, and nothing would be accepted or available before that time. Start again as
+  // an empty cache, the next update reads everything.
+  void checkStartTime()
+  {
+    const auto state = this->state();
+    if (state->start_time <= store_time_now())
+      return;
+    log("the cache was cleaned until " + Fmi::to_iso_string(from_store_time(state->start_time)) +
+            ", which is in the future. The system clock has been wrong, the cache starts empty.",
+        false);
+    auto empty = std::make_shared<typename Store::State>();
+    empty->version = state->version;  // the versions identify the files of the snapshot
+    this->state(empty);
+  }
+
+  // The mark of a snapshot may also be from a time when the clock was ahead
+  void limitMark()
+  {
+    const auto state = this->state();
+    const auto now = store_time_now();
+    if (!state->mark || *state->mark <= now)
+      return;
+    auto next = std::make_shared<typename Store::State>(*state);
+    next->mark = now;
+    this->state(next);
+  }
+
   // Throws if the directory cannot be used, except when another process is using it. That is normal
   // for a while when the server is restarted.
   void openDirectory()
