@@ -56,7 +56,6 @@ Requires: smartmet-library-macgyver >= 26.12.11
 Requires: smartmet-library-spine >= 26.12.3
 Requires: smartmet-library-timeseries >= 26.12.21
 Requires: smartmet-server >= 26.12.3
-Requires: unixODBC
 
 %if 0%{?rhel} && 0%{rhel} == 8
 Requires: libpqxx >= 1:7.7.0, libpqxx < 1:7.8.0
